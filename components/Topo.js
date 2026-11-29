@@ -8,6 +8,7 @@ const MENU = [
   ['/imoveis/', 'Imóveis'],
   ['/curadoria/', 'Curadoria'],
   ['/metodo-compra-segura/', 'Como eu trabalho'],
+  ['/blog/', 'Blog'],
   ['/anuncie-seu-imovel/', 'Vender meu imóvel'],
   ['/sobre/', 'Sobre'],
 ];

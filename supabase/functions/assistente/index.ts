@@ -116,11 +116,21 @@ async function contextoLead(leadId: string | null) {
   const { data: cs } = await sb.from("conversas").select("id, resumo, contexto, status").eq("lead_id", leadId).order("atualizado_em", { ascending: false }).limit(1);
   return { lead, conversa: cs?.[0] ?? null };
 }
+const foneBr = (w: string) => { const d = digitos(w).replace(/^55/, ""); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : w; };
 function linhasLead(lead: any, conversa: any) {
   const out: string[] = [];
   if (conversa?.resumo) out.push(String(conversa.resumo).replace(/\s+/g, " ").slice(0, 420));
-  if (lead?.whatsapp) out.push(`WhatsApp do cliente: https://wa.me/${digitos(lead.whatsapp)}`);
+  if (lead?.whatsapp) out.push(`Contato: ${foneBr(lead.whatsapp)} · https://wa.me/${digitos(lead.whatsapp)}`);
   return out;
+}
+
+// Compromisso que cairia de madrugada (ex.: tarefas do pente fino) vai para as 8h do mesmo dia ou do dia seguinte
+function emHorario(ms: number) {
+  const h = Number(new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date(ms)));
+  if (h >= 7 && h < 21) return ms;
+  const d = new Date(ms + (h >= 21 ? 864e5 : 0));
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return Date.parse(`${ymd}T08:00:00-03:00`);
 }
 
 // ------------------------------------------------------------------ tick
@@ -180,19 +190,21 @@ async function tick() {
   }
 
   // 4) Convite de agenda para cada ligação/reunião marcada e cada visita
-  const { data: novas } = await sb.from("tarefas").select("id, titulo, descricao, tipo, vence_em, negocio_id")
-    .is("concluida_em", null).in("tipo", ["ligar", "reuniao", "visita"]).gte("vence_em", new Date(agora).toISOString()).limit(20);
+  const { data: novas } = await sb.from("tarefas").select("id, titulo, descricao, tipo, vence_em, negocio_id, origem")
+    .is("concluida_em", null).gte("vence_em", new Date(agora).toISOString()).limit(40);
   const { data: novasV } = await sb.from("visitas").select("id, lead_id, imovel_codigo, inicio, fim, status").in("status", ["confirmada", "solicitada"]).gte("inicio", new Date(agora).toISOString()).limit(20);
   const itens = [
-    ...(novas ?? []).map((t) => ({ chave: `t-${t.id}`, ini: Date.parse(t.vence_em), fim: Date.parse(t.vence_em) + 15 * 6e4, titulo: t.titulo, lead: t.negocio_id, extra: t.descricao ?? "" })),
-    ...(novasV ?? []).map((v) => ({ chave: `v-${v.id}`, ini: Date.parse(v.inicio), fim: v.fim ? Date.parse(v.fim) : Date.parse(v.inicio) + 60 * 6e4, titulo: `Visita${v.imovel_codigo ? ` ${v.imovel_codigo}` : ""}`, lead: v.lead_id, extra: v.status === "solicitada" ? "Ainda não confirmada." : "" })),
+    ...(novas ?? []).map((t) => ({ chave: `t-${t.id}`, ini: emHorario(Date.parse(t.vence_em)), fim: emHorario(Date.parse(t.vence_em)) + 15 * 6e4, titulo: t.titulo, lead: t.negocio_id, extra: String(t.origem ?? "").startsWith("lu-pedido-") && t.descricao ? `O que responder: ${t.descricao}` : !t.negocio_id && t.descricao ? t.descricao : "", tipo: t.tipo, cod: codigoImovel(`${t.titulo} ${t.descricao ?? ""}`) })),
+    ...(novasV ?? []).map((v) => ({ chave: `v-${v.id}`, ini: Date.parse(v.inicio), fim: v.fim ? Date.parse(v.fim) : Date.parse(v.inicio) + 60 * 6e4, titulo: `Visita${v.imovel_codigo ? ` ${v.imovel_codigo}` : ""}`, lead: v.lead_id, extra: v.status === "solicitada" ? "Ainda não confirmada." : "", tipo: "visita", cod: v.imovel_codigo ?? null })),
   ];
   for (const it of itens) {
     if (await jaFeito("assist_agenda", "chave", it.chave)) continue;
     const { lead, conversa } = await contextoLead(it.lead);
-    const titulo = it.chave.startsWith("v-") && lead?.nome ? `${it.titulo} com ${lead.nome}` : it.titulo;
-    const descricao = [it.extra, ...linhasLead(lead, conversa), `Painel: ${SITE}/admin/`].filter(Boolean).join("\n");
-    const ics = montarIcs({ uid: `lu-${it.chave}@andersoncostaimoveis.com.br`, ini: it.ini, fim: it.fim, titulo, descricao, email: c.email, alarmeMin: it.chave.startsWith("v-") ? 60 : 30 });
+    const cod = it.cod ?? codigoImovel(String(conversa?.resumo ?? ""));
+    const verbo = it.tipo === "ligar" ? "Ligar para" : it.tipo === "reuniao" ? "Reunião com" : it.tipo === "visita" ? (it.titulo + " com") : it.tipo === "whatsapp" ? "Responder" : "Falar com";
+    const titulo = lead?.nome ? `${verbo} ${lead.nome}${cod && it.tipo !== "visita" ? ` · ${cod}` : ""}` : it.titulo;
+    const descricao = [it.extra, conversa?.resumo ? `Motivo: ${String(conversa.resumo).replace(/\s+/g, " ").slice(0, 600)}` : "", ...linhasLead(lead, null), `Painel: ${SITE}/admin/`].filter(Boolean).join("\n");
+    const ics = montarIcs({ uid: `lu-${it.chave}@andersoncostaimoveis.com.br`, ini: it.ini, fim: it.fim, titulo, descricao, email: c.email, alarmeMin: it.chave.startsWith("v-") ? 60 : 15 });
     const ok = await email(c.email, `Agenda: ${titulo} · ${dia(new Date(it.ini))} ${hora(new Date(it.ini))}`, `<p>${esc(titulo)}</p><p>${esc(descricao).replace(/\n/g, "<br>")}</p>`, ics);
     await log("assist_agenda", { chave: it.chave, ok }, it.lead);
     ok ? feito.convites++ : feito.erros.push(`agenda ${it.chave}`);

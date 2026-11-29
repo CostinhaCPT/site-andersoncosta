@@ -5,6 +5,7 @@ import { BAIRROS_M2, FONTE_M2 } from '@/lib/bairros-m2';
 import { brl, num } from '@/lib/format';
 import { SITE } from '@/lib/site';
 import { perguntas } from '@/lib/perguntas';
+import { artigos } from '@/lib/artigos';
 export const dynamic = 'force-static';
 export function GET() {
   const d = SITE.dominio;
@@ -31,6 +32,7 @@ export function GET() {
     `- [Sobre Anderson Costa](${d}/sobre/)`,
     `- [Contato](${d}/contato/): WhatsApp +${SITE.whatsapp}, e-mail ${SITE.email}.`,
     '',
+    ...(artigos.length ? ['## Artigos do blog', `- [Blog](${d}/blog/): custos da compra, financiamento, preço do m² e guias de bairro, com dados do catálogo e fontes oficiais.`, ...artigos.map((a) => `- [${a.titulo}](${d}/blog/${a.slug}/): ${a.resposta || a.resumo}`), ''] : []),
     '## Perguntas e respostas',
     `- [Todas as perguntas](${d}/perguntas/)`,
     ...perguntas().map((p) => `- [${p.pergunta}](${d}/perguntas/${p.slug}/): ${p.resumo}`),

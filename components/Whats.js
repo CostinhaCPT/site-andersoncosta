@@ -18,6 +18,7 @@ function chamadaPara(p, im) {
   if (p.startsWith('/anuncie')) return { k: 'vender', t: 'Pensando em vender? Te explico como avalio e divulgo o seu imóvel.', ms: 3000 };
   if (p.startsWith('/metodo')) return { k: 'metodo', t: 'Quer ver como o método funciona no seu caso? Me chama que eu te explico.', ms: 3000 };
   if (p.startsWith('/lp')) return { k: 'lp', t: 'Quer mais detalhes, fotos ou vídeo? Estou aqui para te ajudar.', ms: 3000 };
+  if (p.startsWith('/blog/') && p.length > 6) return { k: 'blog', t: 'Ficou alguma dúvida sobre o que leu? Me chama que eu respondo com os números do seu caso.', ms: 12000 };
   return { k: 'geral', t: 'Está procurando um imóvel? Estou aqui para te ajudar.', ms: 3000 };
 }
 function mensagemWhats(im, k) {
