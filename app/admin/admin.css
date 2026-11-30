@@ -452,3 +452,6 @@
 .pot-bancos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
 .pot-achado { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .pot-achado:hover { border-color: var(--preto); }
+.dia-msg { margin: 6px 0 0; padding: 8px 10px; background: #fff; border: 1px dashed var(--linha); border-radius: 8px; font-size: .9rem; white-space: pre-wrap; }
+.dia-check { flex: 0 0 22px !important; width: 22px !important; min-width: 0 !important; }
+.dia-perg input { font: inherit; padding: 8px 10px; border: 1px solid var(--linha); border-radius: 8px; }

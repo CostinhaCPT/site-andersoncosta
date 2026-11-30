@@ -133,6 +133,126 @@ function emHorario(ms: number) {
   return Date.parse(`${ymd}T08:00:00-03:00`);
 }
 
+// ------------------------------------------------------------------ curadoria sugerida: a Lu monta, o Anderson valida no Meu dia
+const brlS = (v: number) => "R$ " + Math.round(v).toLocaleString("pt-BR");
+// Teto estimado pela renda e entrada que a Lu guardou (mesma regra de lib/admin/potencial.js, versao enxuta)
+function tetoEstimado(p: any): number | null {
+  const renda = Number(p?.renda) || 0;
+  if (!renda) return null;
+  const idade = Number(p?.idade) || 0;
+  const n = Math.max(60, Math.min(420, idade ? Math.floor((80.5 - idade) * 12) : 420));
+  const j = Math.pow(1.1026, 1 / 12) - 1;
+  const fin = Math.max(0, renda * 0.3 - (Number(p?.dividas) || 0)) * 0.93 / (1 / n + j);
+  const temEntrada = p?.entrada !== undefined && p?.entrada !== "";
+  const R = (Number(p?.entrada) || 0) + (Number(p?.fgts) || 0);
+  if (!temEntrada) return Math.round(fin / 0.8);
+  return Math.round(Math.min((fin + R) / 1.035, R / (1.035 - 0.8)));
+}
+const semAcentoS = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+async function montarCuradoria(l: any) {
+  const cods = (l.imoveis_interesse ?? []).map((c: string) => String(c).toUpperCase());
+  const { data: base } = cods.length ? await sb.from("imoveis").select("codigo, tipo, bairro, cidade, preco, quartos").in("codigo", cods).limit(1) : { data: [] as any[] };
+  const ref = base?.[0] ?? null;
+  const teto = tetoEstimado(l.campos?.potencial);
+  let alvo = Number(ref?.preco) || Number(l.faixa_max) || teto || 0;
+  if (teto && alvo > teto) alvo = teto;
+  if (!alvo) return null;
+  const financia = /financ/i.test(String(l.pagamento ?? "")) || !!l.campos?.potencial?.renda;
+  let q = sb.from("imoveis").select("codigo, titulo, tipo, bairro, cidade, preco, quartos, destaque, aceita_financiamento").in("status", ["disponivel"]).eq("preco_visivel", true)
+    .gte("preco", Math.round(alvo * 0.75)).lte("preco", Math.round(Math.min(alvo * 1.05, teto ?? Infinity))).limit(200);
+  if (financia) q = q.neq("aceita_financiamento", false);
+  const { data: cand } = await q;
+  const regioes = (l.regioes ?? []).map(semAcentoS);
+  const pontos = (i: any) => {
+    let p = 0;
+    const b = semAcentoS(i.bairro);
+    if (regioes.some((r: string) => r && (b.includes(r) || r.includes(b)))) p += 3;
+    if (ref && semAcentoS(ref.bairro) === b) p += 3;
+    if (ref && ref.tipo === i.tipo) p += 2;
+    if (ref && semAcentoS(ref.cidade) === semAcentoS(i.cidade)) p += 1;
+    if (ref?.quartos && Number(i.quartos) >= Number(ref.quartos)) p += 1;
+    if (i.destaque) p += 0.5;
+    return p - Math.abs(Number(i.preco) - alvo) / alvo * 2;
+  };
+  const lista = (cand ?? []).filter((i: any) => !cods.includes(i.codigo)).sort((a: any, b: any) => pontos(b) - pontos(a)).slice(0, 3);
+  if (lista.length < 2) return null;
+  const motivo = [ref ? `parecidos com o ${ref.codigo}` : "", regioes.length ? `em ${(l.regioes ?? []).join(", ")}` : "", `perto de ${brlS(alvo)}`, teto ? `teto estimado ${brlS(teto)}` : ""].filter(Boolean).join(" · ");
+  return { codigos: lista.map((i: any) => i.codigo), alvo, teto, motivo };
+}
+
+async function sugerirCuradorias() {
+  const desde = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data: ls } = await sb.from("leads").select("id, nome, etapa, regioes, faixa_max, pagamento, imoveis_interesse, campos, nao_contatar")
+    .in("etapa", ["em_conversa", "qualificado"]).eq("nao_contatar", false).gte("ultima_atividade", desde).order("ultima_atividade", { ascending: false }).limit(60);
+  let feitas = 0;
+  for (const l of (ls ?? []) as any[]) {
+    if (feitas >= 3) break;
+    if (l.campos?.curadoria) continue;
+    if (!(l.imoveis_interesse ?? []).length && !(l.regioes ?? []).length) continue;
+    const r = await montarCuradoria(l);
+    if (!r) continue;
+    await sb.from("leads").update({ campos: { ...(l.campos ?? {}), curadoria: { status: "sugerida", ...r, gerada_em: new Date().toISOString() } } }).eq("id", l.id);
+    await log("assist_curadoria", { lead_id: l.id, codigos: r.codigos }, l.id);
+    feitas++;
+  }
+  return feitas;
+}
+
+async function textosCuradoria(lead: any, ims: any[], hist: string) {
+  const ferramenta = {
+    name: "textos", description: "Mensagem da Lu com a curadoria e a mensagem pessoal do Anderson.",
+    input_schema: { type: "object", required: ["mensagem_lu", "mensagem_anderson"], properties: {
+      mensagem_lu: { type: "string", description: "WhatsApp da Lu para o cliente: diz que o Anderson separou 3 opcoes pensando no que a pessoa contou, uma linha por imovel com o melhor dele e o link, e um convite leve para conversar com o Anderson. Sem cumprimento longo." },
+      mensagem_anderson: { type: "string", description: "Mensagem curta em primeira pessoa do Anderson para o cliente, 2 a 4 linhas, calorosa e pessoal, lembrando um detalhe que a pessoa contou, dizendo que ele mesmo escolheu as opcoes e terminando com uma pergunta simples. Sem links." },
+    } },
+  };
+  const lista = ims.map((i) => `${i.codigo}: ${i.titulo}, ${i.bairro}, ${brlS(Number(i.preco))}, ${SITE}/imovel/${i.slug}/`).join("\n");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: await modelo(), max_tokens: 900, tools: [ferramenta], tool_choice: { type: "tool", name: "textos" },
+      system: "Voce escreve para o corretor Anderson Costa (Jaragua do Sul). Portugues do Brasil, tom proximo, frases curtas, sem travessao, sem emoji, sem listas com marcadores. So pontos positivos dos imoveis, nunca defeitos. Nunca fale de credito, aprovacao ou se cabe no bolso. Use so o que esta nos dados. Escreva o preco completo, por exemplo R$ 350.000.",
+      messages: [{ role: "user", content: `Cliente: ${lead.nome ?? "cliente"}\nO que buscou: ${String(lead.perfil ?? "")} ${(lead.regioes ?? []).join(", ")}\nImoveis escolhidos:\n${lista}\n\nUltimas mensagens da conversa:\n${hist}` }],
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error("IA indisponivel: " + String(j?.error?.message ?? r.status));
+  const t = j.content?.find((b: any) => b.type === "tool_use")?.input ?? {};
+  return { lu: semTravessao(String(t.mensagem_lu ?? "")).trim(), anderson: semTravessao(String(t.mensagem_anderson ?? "")).trim() };
+}
+
+async function aprovarCuradoria(leadId: string, codigos: string[]) {
+  const { data: lead } = await sb.from("leads").select("id, nome, whatsapp, perfil, regioes, etapa, campos, imoveis_interesse").eq("id", leadId).single();
+  const cods = codigos.map((c) => String(c).toUpperCase().trim()).filter(Boolean).slice(0, 3);
+  const { data: ims } = await sb.from("imoveis").select("codigo, titulo, bairro, preco, slug").in("codigo", cods);
+  const ordem = cods.map((c) => (ims ?? []).find((i: any) => i.codigo === c)).filter(Boolean) as any[];
+  if (!ordem.length) throw new Error("nenhum imovel valido");
+  const { data: cs } = await sb.from("conversas").select("id, status").eq("lead_id", leadId).eq("canal", "whatsapp").order("atualizado_em", { ascending: false }).limit(1);
+  const conv = cs?.[0];
+  const { data: msgs } = conv ? await sb.from("mensagens").select("papel, conteudo, criado_em").eq("conversa_id", conv.id).in("papel", ["usuario", "assistente", "anderson"]).order("criado_em", { ascending: false }).limit(14) : { data: [] as any[] };
+  const hist = (msgs ?? []).slice().reverse().map((x: any) => `${x.papel === "usuario" ? "Cliente" : "Lu"}: ${String(x.conteudo).slice(0, 280)}`).join("\n");
+  const tx = await textosCuradoria(lead, ordem, hist);
+  const ultCli = (msgs ?? []).find((x: any) => x.papel === "usuario");
+  const janela = ultCli && Date.now() - Date.parse(ultCli.criado_em) < 23.5 * 36e5;
+  let enviado = false;
+  if (lead?.whatsapp && conv && janela && conv.status !== "anderson" && tx.lu) {
+    const r = await wa(lead.whatsapp, { type: "text", text: { body: tx.lu, preview_url: true } });
+    if (r.ok) {
+      enviado = true;
+      await sb.from("mensagens").insert({ conversa_id: conv.id, papel: "assistente", conteudo: tx.lu, meta: { wamid: r.wamid, origem: "curadoria" } });
+      await sb.from("automacao_log").insert({ lead_id: leadId, evento: "wa_saida", detalhe: {} });
+    }
+  }
+  const agora = new Date().toISOString();
+  const campos = { ...(lead?.campos ?? {}), curadoria: { ...(lead?.campos?.curadoria ?? {}), status: enviado ? "enviada" : "aprovada", codigos: cods, mensagem_lu: tx.lu, mensagem_anderson: tx.anderson, aprovada_em: agora } };
+  const etapaNova = ["novo", "em_conversa", "qualificado"].includes(lead?.etapa) ? "curadoria_enviada" : lead?.etapa;
+  await sb.from("leads").update({ campos, etapa: etapaNova, imoveis_interesse: [...new Set([...(lead?.imoveis_interesse ?? []), ...cods])], ultima_atividade: agora, atualizado_em: agora }).eq("id", leadId);
+  await sb.from("tarefas").insert({ titulo: `Mensagem pessoal para ${lead?.nome ?? "o cliente"} (curadoria)`, descricao: tx.anderson, tipo: "whatsapp", prioridade: "alta", negocio_id: leadId, origem: `curadoria-pessoal-${leadId}`, vence_em: new Date(emHorario(Date.now() + 15 * 6e4)).toISOString() });
+  await log("assist_curadoria_ok", { lead_id: leadId, enviado, codigos: cods }, leadId);
+  return { enviado, mensagem_lu: tx.lu, mensagem_anderson: tx.anderson, whatsapp: lead?.whatsapp ?? null, motivo: enviado ? null : !conv ? "sem conversa no WhatsApp" : conv.status === "anderson" ? "a conversa está com você" : "o cliente não escreve há mais de 24 h" };
+}
+
 // ------------------------------------------------------------------ Meu dia: a fila única do dia (painel, resumo da manhã e fechamento)
 const ymdBr = (ms = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 const fimDoDiaBr = () => Date.parse(`${ymdBr()}T23:59:59-03:00`);
@@ -152,7 +272,7 @@ async function fila() {
       .lt("ultima_atividade", new Date(agora - 2 * 864e5).toISOString()).limit(20),
   ]);
   const lead = (l: any) => (l ? { id: l.id, nome: l.nome ?? null, whatsapp: l.whatsapp ?? null } : null);
-  const tarefa = (t: any) => ({ tipo: "tarefa", id: t.id, titulo: t.titulo, quando: t.vence_em, atrasada: !!t.vence_em && Date.parse(t.vence_em) < agora, kind: t.tipo, alta: t.prioridade === "alta", lead: lead(t.leads) });
+  const tarefa = (t: any) => ({ tipo: "tarefa", id: t.id, titulo: t.titulo, quando: t.vence_em, atrasada: !!t.vence_em && Date.parse(t.vence_em) < agora, kind: t.tipo, alta: t.prioridade === "alta", lead: lead(t.leads), texto: String(t.origem ?? "").startsWith("curadoria-pessoal") ? t.descricao : null });
   const visita = (v: any) => ({ tipo: "visita", id: v.id, titulo: `Visita${v.imovel_codigo ? ` ${v.imovel_codigo}` : ""} com ${v.leads?.nome ?? "cliente"}${v.status === "solicitada" ? " (falta confirmar)" : ""}`, quando: v.inicio, atrasada: false, lead: lead(v.leads), status: v.status });
   const abertas = (ts ?? []) as any[];
   const pedidos = abertas.filter((t) => String(t.origem ?? "").startsWith("lu-pedido-"));
@@ -185,8 +305,14 @@ async function fila() {
   }
   conversas.sort((a, b) => Number(b.esperando) - Number(a.esperando) || String(a.ultima).localeCompare(String(b.ultima)));
   const esfriando = ((ls ?? []) as any[]).map((l) => ({ tipo: "lead", id: l.id, lead: lead(l), etapa: l.etapa, ultima: l.ultima_atividade, imovel: l.imovel_codigo }));
-  const total = agoraL.length + hojeL.length + perguntas.length + conversas.filter((c) => c.esperando).length + esfriando.length;
-  return { gerado_em: new Date().toISOString(), total, agora: agoraL, perguntas, hoje: hojeL, conversas, esfriando, revisar: pente.length };
+  const { data: lc } = await sb.from("leads").select("id, nome, whatsapp, etapa, regioes, imoveis_interesse, campos").eq("campos->curadoria->>status", "sugerida").limit(20);
+  const todosCods = [...new Set(((lc ?? []) as any[]).flatMap((l) => l.campos?.curadoria?.codigos ?? []))];
+  const { data: imc } = todosCods.length ? await sb.from("imoveis").select("codigo, titulo, bairro, preco, slug").in("codigo", todosCods) : { data: [] as any[] };
+  const curadorias = ((lc ?? []) as any[]).map((l) => ({ tipo: "curadoria", lead: lead(l), etapa: l.etapa, motivo: l.campos.curadoria.motivo ?? "", teto: l.campos.curadoria.teto ?? null,
+    renda: l.campos?.potencial?.renda ?? null, interesse: l.imoveis_interesse ?? [],
+    imoveis: (l.campos.curadoria.codigos ?? []).map((c: string) => (imc ?? []).find((i: any) => i.codigo === c) ?? { codigo: c }) }));
+  const total = agoraL.length + hojeL.length + perguntas.length + curadorias.length + conversas.filter((c) => c.esperando).length + esfriando.length;
+  return { gerado_em: new Date().toISOString(), total, agora: agoraL, curadorias, perguntas, hoje: hojeL, conversas, esfriando, revisar: pente.length };
 }
 
 function textoFila(f: any, modo: "manha" | "fim", movidas = 0) {
@@ -200,6 +326,7 @@ function textoFila(f: any, modo: "manha" | "fim", movidas = 0) {
     l.push("", "Perguntas de clientes (uma resposta vale para todos do mesmo imóvel):");
     for (const g of f.perguntas.slice(0, 6)) l.push(`- ${g.codigo}: ${g.itens.length} cliente${g.itens.length > 1 ? "s" : ""} (${g.itens.map((i: any) => i.cliente).slice(0, 4).join(", ")})`);
   }
+  if (f.curadorias?.length) { l.push("", "Curadorias para validar:"); for (const c of f.curadorias.slice(0, 5)) l.push(`- ${c.lead?.nome ?? "cliente"}: ${c.imoveis.map((i: any) => i.codigo).join(", ")}`); }
   if (modo === "manha" && f.hoje.length) { l.push("", "Mais tarde:"); for (const x of f.hoje.slice(0, 8)) l.push(`- ${hora(x.quando)} ${x.titulo}`); }
   const esp = f.conversas.filter((c: any) => c.esperando);
   if (esp.length) { l.push("", "Clientes esperando você responder:"); for (const c of esp.slice(0, 6)) l.push(`- ${quem(c)}, ${haQuanto(Date.parse(c.ultima))}`); }
@@ -243,6 +370,7 @@ async function tick() {
   const agora = Date.now();
   const feito = { lembretes: 0, visitas: 0, perguntas: 0, convites: 0, erros: [] as string[], resumos: {} as Record<string, unknown> };
   try { feito.resumos = await resumos(c); } catch (e) { feito.erros.push(`resumo: ${String((e as Error)?.message ?? e)}`); }
+  try { (feito as any).curadorias = await sugerirCuradorias(); } catch (e) { feito.erros.push(`curadoria: ${String((e as Error)?.message ?? e)}`); }
 
   // 1) Lembrete de tarefa com horário (ligar, WhatsApp combinado, reunião), 30 min antes
   const ate = new Date(agora + (c.antecedencia_min + 5) * 6e4).toISOString();
@@ -445,6 +573,19 @@ Deno.serve(async (req) => {
     // Painel (admin logado)
     if (!(await ehAdmin(req))) return jsonC({ erro: "acesso negado" }, 403);
     if (body.acao === "fila") return jsonC(await fila());
+    if (body.acao === "curadoria_aprovar") return jsonC(await aprovarCuradoria(String(body.lead_id), Array.isArray(body.codigos) ? body.codigos : []));
+    if (body.acao === "curadoria_descartar" || body.acao === "curadoria_trocar") {
+      const { data: l } = await sb.from("leads").select("campos").eq("id", String(body.lead_id)).single();
+      const cur = { ...(l?.campos?.curadoria ?? {}) };
+      if (body.acao === "curadoria_descartar") cur.status = "descartada";
+      else {
+        const cods = (Array.isArray(body.codigos) ? body.codigos : []).map((c: string) => String(c).toUpperCase().trim()).filter(Boolean).slice(0, 3);
+        const { data: ok } = await sb.from("imoveis").select("codigo").in("codigo", cods);
+        cur.codigos = cods.filter((c: string) => (ok ?? []).some((x: any) => x.codigo === c));
+      }
+      await sb.from("leads").update({ campos: { ...(l?.campos ?? {}), curadoria: cur } }).eq("id", String(body.lead_id));
+      return jsonC({ ok: true, codigos: cur.codigos ?? [] });
+    }
     if (body.acao === "responder") {
       const texto = String(body.texto ?? "").trim();
       const ids: string[] = (Array.isArray(body.tarefa_ids) ? body.tarefa_ids : []).slice(0, 12);
