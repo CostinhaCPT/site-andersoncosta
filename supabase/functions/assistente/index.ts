@@ -133,12 +133,116 @@ function emHorario(ms: number) {
   return Date.parse(`${ymd}T08:00:00-03:00`);
 }
 
+// ------------------------------------------------------------------ Meu dia: a fila única do dia (painel, resumo da manhã e fechamento)
+const ymdBr = (ms = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+const fimDoDiaBr = () => Date.parse(`${ymdBr()}T23:59:59-03:00`);
+const minutosBr = () => { const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).split(":").map(Number); return h * 60 + m; };
+const pedidoLimpo = (t: any) => String(t.descricao || t.titulo).replace(/^Enviar para [^:]+:\s*/i, "").replace(/\s+/g, " ").slice(0, 400);
+const haQuanto = (ms: number) => { const h = Math.round((Date.now() - ms) / 36e5); return h < 1 ? "agora há pouco" : h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia${h >= 48 ? "s" : ""}`; };
+
+async function fila() {
+  const agora = Date.now(), em2h = agora + 2 * 36e5, fimDia = fimDoDiaBr();
+  const [{ data: ts }, { data: vs }, { data: cs }, { data: ls }] = await Promise.all([
+    sb.from("tarefas").select("id, titulo, descricao, tipo, prioridade, vence_em, origem, negocio_id, imovel_codigo, criado_em, leads(id, nome, whatsapp)")
+      .is("concluida_em", null).order("vence_em", { nullsFirst: false }).limit(300),
+    sb.from("visitas").select("id, lead_id, imovel_codigo, inicio, status, leads(id, nome, whatsapp)").in("status", ["confirmada", "solicitada"])
+      .gte("inicio", new Date(agora - 3 * 36e5).toISOString()).lte("inicio", new Date(Math.max(fimDia, agora + 7 * 864e5)).toISOString()).order("inicio"),
+    sb.from("conversas").select("id, lead_id, atualizado_em, resumo, leads(id, nome, whatsapp, etapa)").eq("status", "anderson").order("atualizado_em"),
+    sb.from("leads").select("id, nome, whatsapp, etapa, ultima_atividade, atualizado_em, imovel_codigo").in("etapa", ["qualificado", "visita_agendada", "proposta"])
+      .lt("ultima_atividade", new Date(agora - 2 * 864e5).toISOString()).limit(20),
+  ]);
+  const lead = (l: any) => (l ? { id: l.id, nome: l.nome ?? null, whatsapp: l.whatsapp ?? null } : null);
+  const tarefa = (t: any) => ({ tipo: "tarefa", id: t.id, titulo: t.titulo, quando: t.vence_em, atrasada: !!t.vence_em && Date.parse(t.vence_em) < agora, kind: t.tipo, alta: t.prioridade === "alta", lead: lead(t.leads) });
+  const visita = (v: any) => ({ tipo: "visita", id: v.id, titulo: `Visita${v.imovel_codigo ? ` ${v.imovel_codigo}` : ""} com ${v.leads?.nome ?? "cliente"}${v.status === "solicitada" ? " (falta confirmar)" : ""}`, quando: v.inicio, atrasada: false, lead: lead(v.leads), status: v.status });
+  const abertas = (ts ?? []) as any[];
+  const pedidos = abertas.filter((t) => String(t.origem ?? "").startsWith("lu-pedido-"));
+  const pente = abertas.filter((t) => String(t.origem ?? "").startsWith("pente_fino"));
+  const normais = abertas.filter((t) => !pedidos.includes(t) && !pente.includes(t));
+  const agoraL = [
+    ...normais.filter((t) => t.vence_em && Date.parse(t.vence_em) <= em2h).map(tarefa),
+    ...(vs ?? []).filter((v: any) => Date.parse(v.inicio) <= em2h || v.status === "solicitada").map(visita),
+  ].sort((a: any, b: any) => String(a.quando).localeCompare(String(b.quando)));
+  const hojeL = [
+    ...normais.filter((t) => t.vence_em && Date.parse(t.vence_em) > em2h && Date.parse(t.vence_em) <= fimDia).map(tarefa),
+    ...(vs ?? []).filter((v: any) => v.status === "confirmada" && Date.parse(v.inicio) > em2h && Date.parse(v.inicio) <= fimDia).map(visita),
+  ].sort((a: any, b: any) => String(a.quando).localeCompare(String(b.quando)));
+  // Perguntas de clientes agrupadas por imóvel: uma resposta vale para todos
+  const grupos = new Map<string, any>();
+  for (const t of pedidos) {
+    const cod = t.imovel_codigo ?? codigoImovel(`${t.titulo} ${t.descricao ?? ""}`) ?? "Outros";
+    const g = grupos.get(cod) ?? { tipo: "perguntas", codigo: cod, itens: [] as any[], desde: t.criado_em };
+    g.itens.push({ tarefa_id: t.id, cliente: t.leads?.nome ?? String(t.titulo).match(/^Enviar para ([^:]+):/)?.[1] ?? "cliente", pedido: pedidoLimpo(t), lead: lead(t.leads), desde: t.criado_em });
+    if (t.criado_em < g.desde) g.desde = t.criado_em;
+    grupos.set(cod, g);
+  }
+  const perguntas = [...grupos.values()].sort((a, b) => b.itens.length - a.itens.length || String(a.desde).localeCompare(String(b.desde)));
+  // Conversas paradas com você: a do cliente esperando resposta primeiro
+  const conversas: any[] = [];
+  for (const c of (cs ?? []) as any[]) {
+    const { data: um } = await sb.from("mensagens").select("papel, criado_em, conteudo").eq("conversa_id", c.id).in("papel", ["usuario", "assistente", "anderson"]).order("criado_em", { ascending: false }).limit(1);
+    const u = um?.[0];
+    conversas.push({ tipo: "conversa", id: c.id, lead: lead(c.leads), esperando: u?.papel === "usuario", ultima: u?.criado_em ?? c.atualizado_em, trecho: String(u?.conteudo ?? c.resumo ?? "").replace(/\s+/g, " ").slice(0, 140) });
+  }
+  conversas.sort((a, b) => Number(b.esperando) - Number(a.esperando) || String(a.ultima).localeCompare(String(b.ultima)));
+  const esfriando = ((ls ?? []) as any[]).map((l) => ({ tipo: "lead", id: l.id, lead: lead(l), etapa: l.etapa, ultima: l.ultima_atividade, imovel: l.imovel_codigo }));
+  const total = agoraL.length + hojeL.length + perguntas.length + conversas.filter((c) => c.esperando).length + esfriando.length;
+  return { gerado_em: new Date().toISOString(), total, agora: agoraL, perguntas, hoje: hojeL, conversas, esfriando, revisar: pente.length };
+}
+
+function textoFila(f: any, modo: "manha" | "fim", movidas = 0) {
+  const l: string[] = [];
+  const quem = (x: any) => x.lead?.nome ?? "cliente";
+  if (modo === "manha") l.push(`Bom dia, Anderson! Seu dia tem ${f.total} ${f.total === 1 ? "item" : "itens"} para zerar.`);
+  else l.push(f.total ? `Fechamento do dia: ficaram ${f.total} ${f.total === 1 ? "item" : "itens"}.` : "Fechamento do dia: tudo zerado. Excelente!");
+  if (movidas) l.push(`Passei ${movidas} tarefa${movidas > 1 ? "s" : ""} atrasada${movidas > 1 ? "s" : ""} para amanhã às 8h.`);
+  if (f.agora.length) { l.push("", modo === "manha" ? "Primeiro:" : "Pendentes:"); for (const x of f.agora.slice(0, 10)) l.push(`- ${x.atrasada ? "atrasada" : hora(x.quando)} ${x.titulo}`); }
+  if (f.perguntas.length) {
+    l.push("", "Perguntas de clientes (uma resposta vale para todos do mesmo imóvel):");
+    for (const g of f.perguntas.slice(0, 6)) l.push(`- ${g.codigo}: ${g.itens.length} cliente${g.itens.length > 1 ? "s" : ""} (${g.itens.map((i: any) => i.cliente).slice(0, 4).join(", ")})`);
+  }
+  if (modo === "manha" && f.hoje.length) { l.push("", "Mais tarde:"); for (const x of f.hoje.slice(0, 8)) l.push(`- ${hora(x.quando)} ${x.titulo}`); }
+  const esp = f.conversas.filter((c: any) => c.esperando);
+  if (esp.length) { l.push("", "Clientes esperando você responder:"); for (const c of esp.slice(0, 6)) l.push(`- ${quem(c)}, ${haQuanto(Date.parse(c.ultima))}`); }
+  if (f.esfriando.length) { l.push("", "Leads quentes sem contato há mais de 2 dias:"); for (const x of f.esfriando.slice(0, 5)) l.push(`- ${quem(x)}`); }
+  l.push("", `Tudo com botões no painel: ${SITE}/admin/?aba=dia`);
+  return semTravessao(l.join("\n"));
+}
+const htmlFila = (texto: string) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;white-space:pre-wrap">${esc(texto).replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>')}</div>`;
+
+// 7h30: resumo da manhã. 18h: fechamento, e o que ficou atrasado vai para amanhã às 8h.
+async function resumos(c: Cfg) {
+  const m = minutosBr(), dia = ymdBr();
+  const out: Record<string, unknown> = {};
+  if (m >= 7 * 60 + 30 && m < 10 * 60 && !(await jaFeito("assist_resumo", "chave", `${dia}-manha`))) {
+    const f = await fila();
+    const texto = textoFila(f, "manha");
+    const r = await paraAnderson(c, texto, "lu_lembrete", `seu dia tem ${f.total} itens. Veja no painel: ${SITE}/admin/?aba=dia`, false);
+    const e = await email(c.email, `Seu dia: ${f.total} ${f.total === 1 ? "item" : "itens"} para zerar`, htmlFila(texto));
+    await log("assist_resumo", { chave: `${dia}-manha`, ok: r.ok, email: e, total: f.total });
+    out.manha = f.total;
+  }
+  if (m >= 18 * 60 && m < 21 * 60 && !(await jaFeito("assist_resumo", "chave", `${dia}-fim`))) {
+    const amanha8 = Date.parse(`${ymdBr(Date.now() + 864e5)}T08:00:00-03:00`);
+    const { data: atrasadas } = await sb.from("tarefas").select("id").is("concluida_em", null).lt("vence_em", new Date().toISOString()).not("origem", "like", "pente_fino%").limit(200);
+    const ids = (atrasadas ?? []).map((x: any) => x.id);
+    if (ids.length) await sb.from("tarefas").update({ vence_em: new Date(amanha8).toISOString() }).in("id", ids);
+    const f = await fila();
+    const texto = textoFila(f, "fim", ids.length);
+    const r = await paraAnderson(c, texto, "lu_lembrete", `fechamento do dia: ${f.total} itens. Veja no painel: ${SITE}/admin/?aba=dia`, false);
+    const e = await email(c.email, f.total ? `Fechamento do dia: ${f.total} ${f.total === 1 ? "item ficou" : "itens ficaram"}` : "Fechamento do dia: tudo zerado", htmlFila(texto));
+    await log("assist_resumo", { chave: `${dia}-fim`, ok: r.ok, email: e, total: f.total, movidas: ids.length });
+    out.fim = f.total;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ tick
 async function tick() {
   const c = await cfg();
   if (!c.ativo) return { ativo: false };
   const agora = Date.now();
-  const feito = { lembretes: 0, visitas: 0, perguntas: 0, convites: 0, erros: [] as string[] };
+  const feito = { lembretes: 0, visitas: 0, perguntas: 0, convites: 0, erros: [] as string[], resumos: {} as Record<string, unknown> };
+  try { feito.resumos = await resumos(c); } catch (e) { feito.erros.push(`resumo: ${String((e as Error)?.message ?? e)}`); }
 
   // 1) Lembrete de tarefa com horário (ligar, WhatsApp combinado, reunião), 30 min antes
   const ate = new Date(agora + (c.antecedencia_min + 5) * 6e4).toISOString();
@@ -253,6 +357,35 @@ async function pendenciasHoje() {
   return l.length ? `Sua lista de hoje:\n${l.map((x) => "- " + x).join("\n")}` : "Nada pendente para hoje. Bom trabalho!";
 }
 
+// Repassa ao cliente a resposta do Anderson a uma pergunta (tarefa lu-pedido) e guarda o fato no imóvel.
+async function responderPedido(p: any, texto: string, guardarFato: boolean, fonte: string) {
+  const { data: t } = await sb.from("tarefas").select("id, titulo, descricao, imovel_codigo, concluida_em").eq("id", p.tarefa_id).maybeSingle();
+  const { lead, conversa } = await contextoLead(p.lead_id);
+  const { data: msgs } = await sb.from("mensagens").select("papel, conteudo, criado_em").eq("conversa_id", p.conversa_id).in("papel", ["usuario", "assistente", "anderson"]).order("criado_em", { ascending: false }).limit(12);
+  const hist = (msgs ?? []).reverse().map((x: any) => `${x.papel === "usuario" ? "Cliente" : "Lu"}: ${String(x.conteudo).slice(0, 300)}`).join("\n");
+  const codigo = t?.imovel_codigo ?? codigoImovel(`${p.pedido} ${t?.titulo ?? ""}`) ?? (conversa?.contexto?.imovel ?? null);
+  const red = await redigirResposta(p.pedido, texto, hist, lead?.nome ?? "cliente", codigo);
+  const ultUsuario = (msgs ?? []).find((x: any) => x.papel === "usuario");
+  const janelaCliente = ultUsuario && Date.now() - Date.parse(ultUsuario.criado_em) < 23.5 * 36e5;
+  let enviado = false;
+  if (lead?.whatsapp && janelaCliente && conversa?.status !== "anderson" && red.mensagem) {
+    const r = await wa(lead.whatsapp, { type: "text", text: { body: red.mensagem, preview_url: false } });
+    if (r.ok) {
+      enviado = true;
+      await sb.from("mensagens").insert({ conversa_id: p.conversa_id, papel: "assistente", conteudo: red.mensagem, meta: { wamid: r.wamid, origem: "resposta_anderson" } });
+      await sb.from("automacao_log").insert({ lead_id: p.lead_id, evento: "wa_saida", detalhe: {} });
+    }
+  }
+  if (t && !t.concluida_em && enviado) await sb.from("tarefas").update({ concluida_em: new Date().toISOString() }).eq("id", t.id);
+  let guardado = "";
+  if (red.fato && codigo && guardarFato) {
+    await sb.from("conhecimento").insert({ tema: `imovel:${codigo}`, titulo: `${codigo}: ${red.titulo_fato || "informação do Anderson"}`, conteudo: red.fato, fonte, revisado_em: new Date().toISOString().slice(0, 10) });
+    guardado = `\nGuardei no ${codigo}: ${red.fato}`;
+  }
+  await log("assist_resposta", { tarefa_id: p.tarefa_id, enviado, codigo, fato: red.fato || null }, p.lead_id);
+  return { enviado, red, guardado, lead, conversa, codigo };
+}
+
 async function dono(m: any) {
   const c = await cfg();
   if (m?.id && (await jaFeito("assist_entrada", "wamid", String(m.id)))) return { ok: true, repetida: true };
@@ -268,30 +401,7 @@ async function dono(m: any) {
     const p = pq?.[0]?.detalhe as any;
     if (p) {
       if (!texto) { await responder("Me manda a resposta em texto, por favor, que eu repasso para o cliente."); return { ok: true }; }
-      const { data: t } = await sb.from("tarefas").select("id, titulo, descricao, imovel_codigo, concluida_em").eq("id", p.tarefa_id).maybeSingle();
-      const { lead, conversa } = await contextoLead(p.lead_id);
-      const { data: msgs } = await sb.from("mensagens").select("papel, conteudo, criado_em").eq("conversa_id", p.conversa_id).in("papel", ["usuario", "assistente", "anderson"]).order("criado_em", { ascending: false }).limit(12);
-      const hist = (msgs ?? []).reverse().map((x: any) => `${x.papel === "usuario" ? "Cliente" : "Lu"}: ${String(x.conteudo).slice(0, 300)}`).join("\n");
-      const codigo = t?.imovel_codigo ?? codigoImovel(`${p.pedido} ${t?.titulo ?? ""}`) ?? (conversa?.contexto?.imovel ?? null);
-      const red = await redigirResposta(p.pedido, texto, hist, lead?.nome ?? "cliente", codigo);
-      const ultUsuario = (msgs ?? []).find((x: any) => x.papel === "usuario");
-      const janelaCliente = ultUsuario && Date.now() - Date.parse(ultUsuario.criado_em) < 23.5 * 36e5;
-      let enviado = false;
-      if (lead?.whatsapp && janelaCliente && conversa?.status !== "anderson" && red.mensagem) {
-        const r = await wa(lead.whatsapp, { type: "text", text: { body: red.mensagem, preview_url: false } });
-        if (r.ok) {
-          enviado = true;
-          await sb.from("mensagens").insert({ conversa_id: p.conversa_id, papel: "assistente", conteudo: red.mensagem, meta: { wamid: r.wamid, origem: "resposta_anderson" } });
-          await sb.from("automacao_log").insert({ lead_id: p.lead_id, evento: "wa_saida", detalhe: {} });
-        }
-      }
-      if (t && !t.concluida_em && enviado) await sb.from("tarefas").update({ concluida_em: new Date().toISOString() }).eq("id", t.id);
-      let guardado = "";
-      if (red.fato && codigo) {
-        await sb.from("conhecimento").insert({ tema: `imovel:${codigo}`, titulo: `${codigo}: ${red.titulo_fato || "informação do Anderson"}`, conteudo: red.fato, fonte: "Anderson pelo WhatsApp", revisado_em: new Date().toISOString().slice(0, 10) });
-        guardado = `\nGuardei no ${codigo}: ${red.fato}`;
-      }
-      await log("assist_resposta", { tarefa_id: p.tarefa_id, enviado, codigo, fato: red.fato || null }, p.lead_id);
+      const { enviado, red, guardado, lead, conversa } = await responderPedido(p, texto, true, "Anderson pelo WhatsApp");
       await responder(enviado
         ? `Mandei para ${lead?.nome ?? "o cliente"}: "${red.mensagem}"${guardado}`
         : `Não consegui mandar pelo número da Lu (a conversa ${conversa?.status === "anderson" ? "está com você" : "passou de 24 h sem o cliente escrever"}). Sugestão de texto para você mandar:\n"${red.mensagem}"\n${lead?.whatsapp ? `https://wa.me/${digitos(lead.whatsapp)}` : ""}${guardado}`);
@@ -306,21 +416,53 @@ async function dono(m: any) {
       return { ok: true };
     }
   }
-  await responder(await pendenciasHoje() + '\n\nPara eu concluir um lembrete, responda "feito" em cima dele. Para responder um cliente, responda em cima da pergunta.');
+  await responder(textoFila(await fila(), "manha").replace(/^Bom dia, Anderson! /, "") + '\n\nPara eu concluir um lembrete, responda "feito" em cima dele. Para responder um cliente, responda em cima da pergunta.');
   return { ok: true };
 }
 
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const jsonC = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", ...CORS } });
+async function ehAdmin(req: Request) {
+  const auth = req.headers.get("Authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const u = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data } = await u.rpc("eh_admin");
+  return data === true;
+}
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ ok: true });
   const body = await req.json().catch(() => ({}));
-  if (!(await tokenOk(body.token))) return json({ erro: "negado" }, 403);
   try {
-    if (body.acao === "tick") return json(await tick());
-    if (body.acao === "dono") return json(await dono(body.m));
-    if (body.acao === "pendencias") return json({ texto: await pendenciasHoje() });
-    return json({ erro: "acao desconhecida" }, 400);
+    if (await tokenOk(body.token)) {
+      if (body.acao === "tick") return json(await tick());
+      if (body.acao === "dono") return json(await dono(body.m));
+      if (body.acao === "pendencias") return json({ texto: await pendenciasHoje() });
+      if (body.acao === "fila") return json(await fila());
+      return json({ erro: "acao desconhecida" }, 400);
+    }
+    // Painel (admin logado)
+    if (!(await ehAdmin(req))) return jsonC({ erro: "acesso negado" }, 403);
+    if (body.acao === "fila") return jsonC(await fila());
+    if (body.acao === "responder") {
+      const texto = String(body.texto ?? "").trim();
+      const ids: string[] = (Array.isArray(body.tarefa_ids) ? body.tarefa_ids : []).slice(0, 12);
+      if (!texto || !ids.length) return jsonC({ erro: "faltou a resposta ou as perguntas" }, 400);
+      const { data: ts } = await sb.from("tarefas").select("id, titulo, descricao, origem, negocio_id").in("id", ids);
+      const res: any[] = [];
+      let guardou = "";
+      for (const t of (ts ?? []) as any[]) {
+        const p = { tarefa_id: t.id, conversa_id: String(t.origem ?? "").replace("lu-pedido-", ""), lead_id: t.negocio_id, pedido: pedidoLimpo(t) };
+        const r = await responderPedido(p, texto, !guardou, "Anderson pelo painel");
+        if (r.guardado) guardou = r.guardado.trim();
+        res.push({ tarefa_id: t.id, nome: r.lead?.nome ?? "cliente", enviado: r.enviado, mensagem: r.red.mensagem, whatsapp: r.lead?.whatsapp ?? null, motivo: r.enviado ? null : r.conversa?.status === "anderson" ? "a conversa está com você" : "o cliente não escreve há mais de 24 h" });
+      }
+      return jsonC({ ok: true, guardado: guardou || null, resultados: res });
+    }
+    return jsonC({ erro: "acao desconhecida" }, 400);
   } catch (e) {
     console.error("assistente", e);
-    return json({ erro: String((e as Error)?.message ?? e) }, 500);
+    return jsonC({ erro: String((e as Error)?.message ?? e) }, 500);
   }
 });

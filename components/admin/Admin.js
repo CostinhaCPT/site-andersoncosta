@@ -14,11 +14,14 @@ import Relatorios from './Relatorios';
 import Anuncios from './Anuncios';
 import Avisos from './Avisos';
 import Artigos from './Artigos';
+import MeuDia from './MeuDia';
 
 export default function Admin() {
   const [sessao, setSessao] = useState(undefined);
   const [permitido, setPermitido] = useState(null);
-  const [aba, setAba] = useState('imoveis');
+  const [aba, setAba] = useState('dia');
+  const [fila, setFila] = useState(0);
+  const [abrirConversa, setAbrirConversa] = useState(null);
   const [recuperando, setRecuperando] = useState(false);
   const [abrirLead, setAbrirLead] = useState(null);
   const [pendentes, setPendentes] = useState(0);
@@ -32,7 +35,7 @@ export default function Admin() {
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin/' }).catch(() => {});
     const q = new URLSearchParams(window.location.search).get('aba');
-    if (q && ['avisos', 'imoveis', 'pipeline', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
+    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
   }, []);
   useEffect(() => {
     const c = sb();
@@ -67,6 +70,7 @@ export default function Admin() {
       <header className="adm-topo">
         <img src="/marca/anderson-costa-horizontal-preto.svg" alt="Anderson Costa" height="22" />
         <nav>
+          <button className={aba === 'dia' ? 'on' : ''} onClick={() => ir('dia')}>Meu dia{fila > 0 && <span className="adm-badge">{fila}</span>}</button>
           <button className={aba === 'avisos' ? 'on' : ''} onClick={() => ir('avisos')}>Avisos{avisos > 0 && <span className="adm-badge">{avisos}</span>}</button>
           <button className={aba === 'imoveis' ? 'on' : ''} onClick={() => ir('imoveis')}>Imóveis</button>
           <button className={aba === 'pipeline' ? 'on' : ''} onClick={() => ir('pipeline')}>Pipeline</button>
@@ -83,6 +87,7 @@ export default function Admin() {
         </nav>
         <button className="adm-link" onClick={() => sb().auth.signOut()}>Sair</button>
       </header>
+      {aba === 'dia' && <MeuDia key={nonce} aoMudar={setFila} aoIr={ir} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} aoAbrirConversa={(id) => { setAbrirConversa(id); setAba('whats'); }} />}
       {aba === 'avisos' && <Avisos key={nonce} aoIr={ir} aoMudar={contarAvisos} />}
       {aba === 'imoveis' && <Imoveis key={nonce} />}
       {aba === 'pipeline' && <Pipeline key={nonce} abrirId={abrirLead} aoAbrir={setAbrirLead} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} />}
@@ -94,7 +99,7 @@ export default function Admin() {
       {aba === 'blog' && <Artigos key={nonce} />}
       {aba === 'anuncios' && <Anuncios key={nonce} />}
       {aba === 'relatorios' && <Relatorios key={nonce} />}
-      {aba === 'whats' && <Whatsapp key={nonce} />}
+      {aba === 'whats' && <Whatsapp key={nonce} abrirId={abrirConversa} aoAbrir={() => setAbrirConversa(null)} />}
       {aba === 'config' && <Configuracoes key={nonce} />}
     </div>
   );

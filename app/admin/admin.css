@@ -422,3 +422,31 @@
 .adm-avisos-lista li p { margin: 0 0 4px; color: var(--texto-2); font-size: .9rem; }
 .adm-avisos-lista li small { color: var(--texto-2); font-size: .78rem; }
 .adm-aviso-tag { display: inline-block; color: #fff; font: 700 .68rem/1 var(--corpo); letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; }
+
+/* Meu dia */
+.adm-dia .dia-barra { height: 8px; border-radius: 999px; background: #ecebe7; overflow: hidden; margin: -4px 0 14px; }
+.adm-dia .dia-barra span { display: block; height: 100%; background: #1a7f4b; border-radius: 999px; transition: width .3s; }
+.dia-lista { display: flex; flex-direction: column; gap: 8px; }
+.dia-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--papel); flex-wrap: wrap; }
+.dia-item.atrasada { border-color: #f0b4a7; background: #fff6f3; }
+.dia-check { width: 22px; height: 22px; flex: none; cursor: pointer; }
+.dia-txt { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dia-txt small { color: var(--texto-2); overflow-wrap: anywhere; }
+.dia-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dia-perg { border: 1px solid var(--linha); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--papel); }
+.dia-perg .dia-cod { font-size: 1rem; }
+.dia-perg ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+.dia-perg li.fora { opacity: .45; }
+.dia-perg textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--linha); border-radius: 8px; }
+.dia-res { display: flex; flex-direction: column; gap: 8px; font-size: .9rem; }
+.dia-res-item { border-left: 3px solid #1a7f4b; padding-left: 10px; }
+/* Potencial de compra */
+.adm-potencial .pot-notas { display: flex; gap: 6px; flex-wrap: wrap; }
+.pot-res { display: flex; flex-direction: column; gap: 6px; }
+.pot-res .linha { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--linha); padding: 4px 0; font-size: .92rem; flex-wrap: wrap; }
+.pot-res .linha b { text-align: right; }
+.pot-res h3 { font-size: .95rem; margin: 8px 0 0; }
+.pot-faixa { padding: 8px 12px; border-radius: 8px; margin: 6px 0 0; }
+.pot-saidas, .pot-cabem { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.pot-taxas summary { cursor: pointer; font-weight: 600; }
+.pot-bancos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }

@@ -18,7 +18,7 @@ const motivoTxt = (m) => (m ? (MOTIVO[m] || (m.startsWith('etapa:') ? `etapa ${m
 const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString(); };
 const inicioDia = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
-export default function Whatsapp() {
+export default function Whatsapp({ abrirId, aoAbrir }) {
   const [sub, setSub] = useState('conversas');
   const [api, setApi] = useState(null);
   const [uso, setUso] = useState(null);
@@ -43,7 +43,7 @@ export default function Whatsapp() {
           <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>
         ))}
       </div>
-      {sub === 'conversas' && <Conversas api={api} />}
+      {sub === 'conversas' && <Conversas api={api} abrirId={abrirId} aoAbrir={aoAbrir} />}
       {sub === 'followup' && <Followup api={api} />}
       {sub === 'travas' && <Travas />}
     </section>
@@ -51,7 +51,7 @@ export default function Whatsapp() {
 }
 
 // ---------------------------------------------------------------- conversas
-function Conversas({ api }) {
+function Conversas({ api, abrirId, aoAbrir }) {
   const [lista, setLista] = useState(null);
   const [aberta, setAberta] = useState(null);
   const carregar = useCallback(() => {
@@ -60,6 +60,7 @@ function Conversas({ api }) {
       .then(({ data }) => setLista(data || []));
   }, []);
   useEffect(() => { carregar(); const t = setInterval(carregar, 20000); return () => clearInterval(t); }, [carregar]);
+  useEffect(() => { if (abrirId && lista) { const c = lista.find((x) => x.id === abrirId); if (c) setAberta(c); aoAbrir?.(); } }, [abrirId, lista]);
   if (aberta) return <Conversa c={aberta} api={api} aoVoltar={() => { setAberta(null); carregar(); }} />;
   if (!lista) return <p className="adm-sub">Carregando…</p>;
   if (!lista.length) return <p className="adm-sub">Nenhuma conversa no WhatsApp ainda. Quando o número oficial estiver ligado, elas aparecem aqui.</p>;

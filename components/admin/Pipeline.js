@@ -1,4 +1,5 @@
 'use client';
+import Potencial from './Potencial';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { ETAPAS } from '@/lib/admin/opcoes';
@@ -224,6 +225,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
       </div>
 
       {!novo && !captacao && lead.termometro != null && <Termometro l={lead} />}
+      {!captacao && <Potencial f={f} setF={setF} visitas={visitas.length} />}
       <div className="adm-bloco">
         <h2>Negócio</h2>
         <div className="adm-grade2">
