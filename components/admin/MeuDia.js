@@ -33,11 +33,27 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
   const esperando = f.conversas.filter((c) => c.esperando);
   const outras = f.conversas.filter((c) => !c.esperando);
   const pct = f.total + feitasHoje ? Math.round((feitasHoje / (f.total + feitasHoje)) * 100) : 100;
+  const tz = { timeZone: 'America/Sao_Paulo' };
+  const hojeYmd = new Date().toLocaleDateString('en-CA', tz);
+  const h = Number(new Date().toLocaleString('en-US', { ...tz, hour: 'numeric', hour12: false }));
+  const saudacao = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const dataLonga = new Date().toLocaleDateString('pt-BR', { ...tz, weekday: 'long', day: 'numeric', month: 'long' });
+  const agenda = [...f.agora, ...f.hoje].filter((x) => x.quando && new Date(x.quando).toLocaleDateString('en-CA', tz) === hojeYmd)
+    .sort((x, y) => String(x.quando).localeCompare(String(y.quando)));
+  const atrasadas = f.agora.filter((x) => x.atrasada).length;
+  const ir = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const kpis = [
+    ['dia-agora', 'Para agora', f.agora.length, atrasadas ? `${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : 'nada atrasado'],
+    ['dia-cur', 'Curadorias para validar', (f.curadorias || []).length, 'a Lu espera seu ok'],
+    ['dia-perg', 'Perguntas sobre imóveis', f.perguntas.reduce((n, g) => n + g.itens.length, 0), 'clientes aguardando'],
+    ['dia-esf', 'Esfriando', f.esfriando.length, 'sem contato há 2+ dias'],
+  ];
   return (
     <section className="adm-pagina adm-dia">
-      <div className="adm-cabeca">
+      <div className="dia-topo">
         <div>
-          <h1>Meu dia</h1>
+          <p className="dia-data">{dataLonga}</p>
+          <h1>{saudacao}, Anderson</h1>
           <p className="adm-sub">{f.total ? `Faltam ${f.total} para zerar o dia` : 'Dia zerado. Excelente!'}{feitasHoje ? ` · ${feitasHoje} feita${feitasHoje > 1 ? 's' : ''} hoje` : ''}</p>
         </div>
         <button className="adm-btn" onClick={carregar}>Atualizar</button>
@@ -45,52 +61,77 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
       <div className="dia-barra"><span style={{ width: `${pct}%` }} /></div>
       {erro && <p className="adm-erro">{erro}</p>}
 
-      <Bloco titulo="Agora" sub="Atrasadas, próximas 2 horas e visitas para confirmar" n={f.agora.length}>
-        {f.agora.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
-      </Bloco>
-
-      <Bloco titulo="Curadorias para validar" sub="A Lu montou com o que o cliente contou. Troque o que quiser e aprove: ela envia e a sua mensagem pessoal fica pronta." n={(f.curadorias || []).length}>
-        {(f.curadorias || []).map((c) => <Curadoria key={c.lead?.id} c={c} aoFeito={carregar} aoAbrirNegocio={aoAbrirNegocio} />)}
-      </Bloco>
-
-      <Bloco titulo="Perguntas de clientes" sub="Uma resposta vale para todos os clientes do mesmo imóvel. A Lu repassa com as palavras dela e guarda no imóvel." n={f.perguntas.length}>
-        {f.perguntas.map((g) => <Perguntas key={g.codigo} g={g} aoConcluir={concluir} aoFeito={carregar} />)}
-      </Bloco>
-
-      <Bloco titulo="Clientes esperando você" sub="Conversas que estão com você e o cliente foi o último a escrever" n={esperando.length}>
-        {esperando.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />)}
-      </Bloco>
-
-      <Bloco titulo="Mais tarde hoje" n={f.hoje.length}>
-        {f.hoje.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
-      </Bloco>
-
-      <Bloco titulo="Leads quentes esfriando" sub="Qualificados ou com visita, sem contato há mais de 2 dias" n={f.esfriando.length}>
-        {f.esfriando.map((x) => (
-          <div key={x.id} className="dia-item">
-            <div className="dia-txt"><b>{x.lead?.nome || fone(x.lead?.whatsapp) || 'Lead'}</b><small>{rotuloEtapa(x.etapa)} · último contato {haQuanto(x.ultima)}{x.imovel ? ` · ${x.imovel}` : ''}</small></div>
-            <div className="dia-acoes">
-              <button className="adm-btn" onClick={() => aoAbrirNegocio?.(x.id)}>Abrir</button>
-              {x.lead?.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
-            </div>
-          </div>
+      <div className="dia-kpis">
+        {kpis.map(([id, t, n, sub], i) => (
+          <button key={id} className={i === 0 ? 'escuro' : ''} disabled={!n} onClick={() => ir(id)}>
+            <span>{t}</span><b>{n}</b><small>{sub}</small>
+          </button>
         ))}
-      </Bloco>
+      </div>
 
-      {outras.length > 0 && <Bloco titulo="Outras conversas com você" sub="A Lu está pausada nelas. Devolva as que ela pode seguir." n={outras.length}>
-        {outras.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />)}
-      </Bloco>}
+      <div className="dia-grade">
+        <div className="dia-principal">
+          <Bloco id="dia-agora" titulo="Agora" sub="Atrasadas, próximas 2 horas e visitas para confirmar" n={f.agora.length}>
+            {f.agora.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
+          </Bloco>
 
-      {f.revisar > 0 && <p className="adm-sub">Também há {f.revisar} imóve{f.revisar > 1 ? 'is' : 'l'} para revisar (pente fino). <button className="adm-link" onClick={() => aoIr?.('tarefas')}>Ver em Tarefas</button></p>}
-      <p className="adm-nota">Às 7h30 a Lu manda esta lista no seu WhatsApp e por e-mail. Às 18h chega o fechamento, e o que ficou atrasado passa para o dia seguinte às 8h.</p>
+          <Bloco id="dia-cur" titulo="Curadorias para validar" sub="A Lu montou com o que o cliente contou. Troque o que quiser e aprove: ela envia e a sua mensagem pessoal fica pronta." n={(f.curadorias || []).length}>
+            {(f.curadorias || []).map((c) => <Curadoria key={c.lead?.id} c={c} aoFeito={carregar} aoAbrirNegocio={aoAbrirNegocio} />)}
+          </Bloco>
+
+          <Bloco id="dia-perg" titulo="Perguntas que só você responde" sub="Uma resposta vale para todos os clientes do mesmo imóvel. A Lu repassa com as palavras dela e guarda no imóvel." n={f.perguntas.length}>
+            {f.perguntas.map((g) => <Perguntas key={g.codigo} g={g} aoConcluir={concluir} aoFeito={carregar} />)}
+          </Bloco>
+
+          <Bloco titulo="Clientes esperando você" sub="Conversas que estão com você e o cliente foi o último a escrever" n={esperando.length}>
+            {esperando.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />)}
+          </Bloco>
+
+          <Bloco titulo="Mais tarde hoje" n={f.hoje.length}>
+            {f.hoje.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
+          </Bloco>
+          {!f.total && <div className="adm-bloco"><h2>Tudo em dia</h2><p className="adm-sub">Bom momento para revisar o Pipeline ou gravar conteúdo.</p></div>}
+        </div>
+
+        <aside className="dia-lado">
+          <div className="adm-bloco">
+            <div className="dia-lado-t"><h2>Agenda de hoje</h2><button className="adm-link" onClick={() => aoIr?.('agenda')}>abrir</button></div>
+            {agenda.length ? <ol className="dia-agenda">{agenda.map((x) => (
+              <li key={x.id} className={x.tipo === 'visita' ? 'visita' : x.atrasada ? 'atrasada' : ''}>
+                <span>{hora(x.quando)}</span>
+                <div><b>{x.titulo}</b>{x.lead?.nome && <small>{x.lead.nome}</small>}</div>
+              </li>
+            ))}</ol> : <p className="adm-sub">Nada com horário marcado hoje.</p>}
+          </div>
+
+          <Bloco id="dia-esf" titulo="Esfriando" sub="Qualificados ou com visita, sem contato há mais de 2 dias" n={f.esfriando.length}>
+            {f.esfriando.map((x) => (
+              <div key={x.id} className="dia-mini">
+                <div className="dia-txt"><b>{x.lead?.nome || fone(x.lead?.whatsapp) || 'Lead'}</b><small>{rotuloEtapa(x.etapa)} · {haQuanto(x.ultima)}{x.imovel ? ` · ${x.imovel}` : ''}</small></div>
+                <div className="dia-acoes">
+                  <button className="adm-link" onClick={() => aoAbrirNegocio?.(x.id)}>Abrir</button>
+                  {x.lead?.whatsapp && <a className="adm-link" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">Retomar</a>}
+                </div>
+              </div>
+            ))}
+          </Bloco>
+
+          {outras.length > 0 && <Bloco titulo="Outras conversas com você" sub="A Lu está pausada nelas. Devolva as que ela pode seguir." n={outras.length}>
+            {outras.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} compacta />)}
+          </Bloco>}
+
+          {f.revisar > 0 && <p className="adm-sub">Também há {f.revisar} imóve{f.revisar > 1 ? 'is' : 'l'} para revisar (pente fino). <button className="adm-link" onClick={() => aoIr?.('tarefas')}>Ver em Tarefas</button></p>}
+          <p className="adm-nota">Às 7h30 a Lu manda esta lista no seu WhatsApp e por e-mail. Às 18h chega o fechamento, e o que ficou atrasado passa para o dia seguinte às 8h.</p>
+        </aside>
+      </div>
     </section>
   );
 }
 
-function Bloco({ titulo, sub, n, children }) {
+function Bloco({ id, titulo, sub, n, children }) {
   if (!n) return null;
   return (
-    <div className="adm-bloco">
+    <div className="adm-bloco" id={id}>
       <h2>{titulo} <span className="adm-badge">{n}</span></h2>
       {sub && <p className="adm-sub">{sub}</p>}
       <div className="dia-lista">{children}</div>
@@ -136,7 +177,14 @@ function Curadoria({ c, aoFeito, aoAbrirNegocio }) {
   const trocar = async (lista) => { const r = await chamar('curadoria_trocar', { codigos: lista }); if (r) setCods(r.codigos); };
   const aprovar = async () => { const r = await chamar('curadoria_aprovar', { codigos: cods }); if (r) setRes(r); };
   const descartar = async () => { if (await chamar('curadoria_descartar')) aoFeito?.(); };
-  const im = (cod) => c.imoveis.find((i) => i.codigo === cod) || { codigo: cod };
+  const [dados, setDados] = useState({});
+  useEffect(() => {
+    const falta = cods.filter((k) => !dados[k]);
+    if (!falta.length) return;
+    sb().from('imoveis').select('codigo,titulo,bairro,preco,slug,tipo,fotos').in('codigo', falta)
+      .then(({ data }) => setDados((d) => ({ ...d, ...Object.fromEntries((data || []).map((i) => [i.codigo, i])) })));
+  }, [cods.join(',')]);
+  const im = (cod) => ({ codigo: cod, ...(c.imoveis.find((i) => i.codigo === cod) || {}), ...(dados[cod] || {}) });
   return (
     <div className="dia-perg">
       <div className="dia-item" style={{ border: 0, padding: 0, background: 'none' }}>
@@ -145,9 +193,13 @@ function Curadoria({ c, aoFeito, aoAbrirNegocio }) {
         <div className="dia-acoes"><button className="adm-link" onClick={() => aoAbrirNegocio?.(c.lead.id)}>abrir negócio</button></div>
       </div>
       {!res ? <>
-        <ul>{cods.map((cod) => { const i = im(cod); return (
-          <li key={cod}><a href={i.slug ? `/imovel/${i.slug}/` : '#'} target="_blank" rel="noopener"><b>{cod}</b></a> {i.titulo || ''}{i.bairro ? ` · ${i.bairro}` : ''}{i.preco ? ` · ${brl(i.preco)}` : ''} <button className="adm-link" disabled={ocupado} onClick={() => trocar(cods.filter((x) => x !== cod))}>tirar</button></li>
-        ); })}</ul>
+        <div className="cur-cards">{cods.map((cod) => { const i = im(cod); const foto = Array.isArray(i.fotos) ? i.fotos[0] : null; return (
+          <div key={cod} className="cur-card">
+            <a className="cur-foto" href={i.slug ? `/imovel/${i.slug}/` : '#'} target="_blank" rel="noopener" style={foto ? { backgroundImage: `url("${foto}")` } : undefined}><span>{cod}</span></a>
+            <div className="cur-info"><b>{i.titulo || cod}</b><small>{[i.tipo && i.tipo.replace('-', ' '), i.bairro].filter(Boolean).join(' · ')}</small><strong>{brl(i.preco)}</strong></div>
+            <button className="adm-link" disabled={ocupado} onClick={() => trocar(cods.filter((x) => x !== cod))}>tirar</button>
+          </div>
+        ); })}</div>
         {cods.length < 3 && <div className="dia-acoes"><input placeholder="Colocar outro código (ex.: DM-409)" value={novo} onChange={(e) => setNovo(e.target.value.toUpperCase())} /><button className="adm-btn" disabled={ocupado || !novo.trim()} onClick={() => { trocar([...cods, novo.trim()]); setNovo(''); }}>Adicionar</button></div>}
         <div className="dia-acoes">
           <button className="adm-btn adm-primario" disabled={ocupado || !cods.length} onClick={aprovar}>{ocupado ? 'Preparando…' : 'Aprovar e enviar'}</button>
@@ -215,7 +267,13 @@ function Perguntas({ g, aoConcluir, aoFeito }) {
   );
 }
 
-function Conversa({ c, aoAbrir, aoDevolver }) {
+function Conversa({ c, aoAbrir, aoDevolver, compacta }) {
+  if (compacta) return (
+    <div className="dia-mini">
+      <div className="dia-txt"><b>{c.lead?.nome || fone(c.lead?.whatsapp) || 'Sem nome'}</b><small>{haQuanto(c.ultima)}</small></div>
+      <div className="dia-acoes"><button className="adm-link" onClick={() => aoAbrir?.(c.id)}>Abrir</button><button className="adm-link" onClick={() => aoDevolver(c.id)}>Devolver à Lu</button></div>
+    </div>
+  );
   return (
     <div className="dia-item">
       <div className="dia-txt">

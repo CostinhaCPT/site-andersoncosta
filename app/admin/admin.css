@@ -492,3 +492,40 @@
   .adm-mais-grade button.on { border-color: var(--preto); }
   .adm-mais-grade .adm-badge { position: absolute; top: 6px; right: 6px; }
 }
+
+/* Meu dia 2.0 */
+.dia-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.dia-topo h1 { font-size: 1.9rem !important; letter-spacing: -.02em !important; }
+.dia-data { margin: 0; font-size: .74rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-2); }
+.dia-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.dia-kpis button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 1px solid var(--linha); border-radius: 12px; background: #fff; color: var(--texto); text-align: left; font-family: var(--corpo); cursor: pointer; }
+.dia-kpis button:disabled { cursor: default; }
+.dia-kpis button span { font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2); }
+.dia-kpis button b { font-size: 1.9rem; line-height: 1.1; }
+.dia-kpis button small { font-size: .76rem; color: var(--texto-2); }
+.dia-kpis button.escuro { background: var(--preto); border-color: var(--preto); color: #fff; }
+.dia-kpis button.escuro span, .dia-kpis button.escuro small { color: var(--prata); }
+.dia-grade { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.dia-principal { flex: 999 1 520px; min-width: 0; }
+.dia-lado { flex: 1 1 290px; min-width: 0; }
+.dia-lado-t { display: flex; justify-content: space-between; align-items: center; }
+.dia-lado-t h2 { margin: 0; }
+.dia-agenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dia-agenda li { display: flex; gap: 12px; }
+.dia-agenda li > span { flex: 0 0 44px; font-weight: 700; font-size: .84rem; }
+.dia-agenda li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; border-left: 3px solid var(--prata); padding-left: 10px; font-size: .86rem; }
+.dia-agenda li > div small { color: var(--texto-2); }
+.dia-agenda li.visita > div { border-color: var(--whats); }
+.dia-agenda li.atrasada > div { border-color: #a1361b; }
+.dia-mini { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--linha); font-size: .88rem; }
+.dia-mini:last-child { border-bottom: 0; }
+.dia-mini .dia-txt { flex: 1 1 auto; }
+.cur-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cur-card { display: flex; flex-direction: column; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; background: #fff; }
+.cur-foto { display: flex; align-items: flex-end; height: 110px; padding: 8px; background: #e4e4e2 center/cover; text-decoration: none; }
+.cur-foto span { background: #fff; color: var(--preto); font-size: .7rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; }
+.cur-info { padding: 10px 12px 0; display: flex; flex-direction: column; gap: 2px; font-size: .84rem; line-height: 1.35; }
+.cur-info small { color: var(--texto-2); text-transform: capitalize; }
+.cur-card .adm-link { align-self: flex-start; padding: 6px 12px 10px; font-size: .8rem; }
+@media (max-width: 900px) { .dia-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dia-topo h1 { font-size: 1.5rem !important; } }
+@media (max-width: 560px) { .cur-cards { grid-template-columns: 1fr; } .cur-foto { height: 140px; } }
