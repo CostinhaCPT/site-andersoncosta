@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      auto:
+        description: 'sim = só publica se algo mudou (disparo do cron do Supabase)'
+        required: false
+        default: 'nao'
   schedule:
     # every 30 min, 7h to 22h in Brasília (UTC-3)
     - cron: '*/30 10-23 * * *'
@@ -35,7 +40,7 @@ jobs:
           echo "versao=$VERSAO" >> "$GITHUB_OUTPUT"
           ATUAL=""
           if git fetch --depth=1 origin publicado 2>/dev/null; then ATUAL=$(git show origin/publicado:versao.txt 2>/dev/null || true); fi
-          if [ "$ATUAL" = "$VERSAO" ] && [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "$ATUAL" = "$VERSAO" ] && { [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.auto }}" = "sim" ]; }; then
             echo "publicar=nao" >> "$GITHUB_OUTPUT"; echo "Nada mudou desde a última publicação."
           else
             echo "publicar=sim" >> "$GITHUB_OUTPUT"

@@ -6,6 +6,7 @@ import { STATUS, TIPOS, CIDADES, REF_CIDADE, grupo, gerarSlug, videoEmbed } from
 import { processarFoto } from '@/lib/admin/imagem';
 import { miniatura, brl } from '@/lib/format';
 import { SITE } from '@/lib/site';
+import { chamarFuncao } from '@/lib/admin/ia';
 
 const NUMEROS = ['preco', 'area', 'terreno', 'quartos', 'suites', 'banheiros', 'vagas', 'condominio', 'iptu', 'ref_m2'];
 const PUBLICOS = ['disponivel', 'reservado'];
@@ -127,7 +128,9 @@ export default function Editor({ imovel, todos, aoFechar }) {
     setSalvando(false);
     setMudou(false);
     if (novo) setF((x) => ({ ...x, id: data.id }));
-    setMsg(PUBLICOS.includes(dados.status) ? 'Salvo. O site é atualizado em até 30 minutos.' : 'Salvo.');
+    setMsg(PUBLICOS.includes(dados.status) || !novo ? 'Salvo. O site é atualizado em cerca de 3 minutos.' : 'Salvo.');
+    // Atualiza o site na hora; se falhar, o agendamento publica depois
+    if (PUBLICOS.includes(dados.status) || !novo) chamarFuncao('publicar', { motivo: `imovel ${dados.codigo}` }).catch(() => setMsg('Salvo. O site é atualizado em até 30 minutos.'));
     setFotosSalvas(f.fotos);
   };
 

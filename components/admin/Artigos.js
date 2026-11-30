@@ -6,6 +6,7 @@ import { sb } from '@/lib/admin/cliente';
 import { renderizar, textoPuro } from '@/lib/markdown';
 import { CATEGORIAS } from '@/lib/artigos';
 import { SITE } from '@/lib/site';
+import { chamarFuncao } from '@/lib/admin/ia';
 
 const STATUS = { rascunho: 'Rascunho', revisao: 'Para revisar', publicado: 'Publicado', arquivado: 'Arquivado' };
 const slugify = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -47,7 +48,7 @@ export default function Artigos() {
           ))}
         </ul>
       )}
-      <p className="adm-nota">Depois de aprovar, o artigo entra no site em até 30 minutos (das 7h às 22h). Antes de aprovar, acrescente um detalhe que só quem conhece o imóvel ou o bairro sabe: é isso que faz o Google e as IAs confiarem no texto.</p>
+      <p className="adm-nota">Depois de aprovar, o artigo entra no site em cerca de 3 minutos. Antes de aprovar, acrescente um detalhe que só quem conhece o imóvel ou o bairro sabe: é isso que faz o Google e as IAs confiarem no texto.</p>
     </section>
   );
 }
@@ -85,6 +86,8 @@ function Editor({ id, aoFechar }) {
     const { error } = await q;
     setOcupado(false);
     if (error) return setErro(error.message);
+    // Publicado, alterado ou tirado do ar: atualiza o site na hora (sem esperar o agendamento)
+    if (status !== 'rascunho' || f.status === 'publicado') await chamarFuncao('publicar', { motivo: `artigo ${reg.slug}` }).catch(() => {});
     aoFechar();
   };
 
