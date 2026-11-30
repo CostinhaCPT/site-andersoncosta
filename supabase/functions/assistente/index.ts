@@ -162,7 +162,12 @@ async function montarCuradoria(l: any) {
   let q = sb.from("imoveis").select("codigo, titulo, tipo, bairro, cidade, preco, quartos, destaque, aceita_financiamento").in("status", ["disponivel"]).eq("preco_visivel", true)
     .gte("preco", Math.round(alvo * 0.75)).lte("preco", Math.round(Math.min(alvo * 1.05, teto ?? Infinity))).limit(200);
   if (financia) q = q.neq("aceita_financiamento", false);
-  const { data: cand } = await q;
+  const { data: todos } = await q;
+  // Mesma família de imóvel do que o cliente olhou: quem quer casa não recebe apartamento
+  const familia = (t: string) => /apartamento|cobertura|studio|kitnet/.test(t ?? "") ? "ap" : /casa|sobrado/.test(t ?? "") ? "casa" : (t ?? "");
+  const fam = ref ? familia(ref.tipo) : "";
+  const mesma = fam ? (todos ?? []).filter((i: any) => familia(i.tipo) === fam) : (todos ?? []);
+  const cand = mesma.length >= 2 ? mesma : (todos ?? []);
   const regioes = (l.regioes ?? []).map(semAcentoS);
   const pontos = (i: any) => {
     let p = 0;
