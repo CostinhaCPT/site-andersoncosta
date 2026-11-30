@@ -15,6 +15,7 @@ import Anuncios from './Anuncios';
 import Avisos from './Avisos';
 import Artigos from './Artigos';
 import MeuDia from './MeuDia';
+import PotencialPagina from './PotencialPagina';
 
 export default function Admin() {
   const [sessao, setSessao] = useState(undefined);
@@ -35,7 +36,7 @@ export default function Admin() {
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin/' }).catch(() => {});
     const q = new URLSearchParams(window.location.search).get('aba');
-    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
+    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
   }, []);
   useEffect(() => {
     const c = sb();
@@ -74,6 +75,7 @@ export default function Admin() {
           <button className={aba === 'avisos' ? 'on' : ''} onClick={() => ir('avisos')}>Avisos{avisos > 0 && <span className="adm-badge">{avisos}</span>}</button>
           <button className={aba === 'imoveis' ? 'on' : ''} onClick={() => ir('imoveis')}>Imóveis</button>
           <button className={aba === 'pipeline' ? 'on' : ''} onClick={() => ir('pipeline')}>Pipeline</button>
+          <button className={aba === 'potencial' ? 'on' : ''} onClick={() => ir('potencial')}>Potencial</button>
           <button className={aba === 'contatos' ? 'on' : ''} onClick={() => ir('contatos')}>Contatos</button>
           <button className={aba === 'tarefas' ? 'on' : ''} onClick={() => ir('tarefas')}>Tarefas{atrasadas > 0 && <span className="adm-badge">{atrasadas}</span>}</button>
           <button className={aba === 'agenda' ? 'on' : ''} onClick={() => ir('agenda')}>Agenda{pendentes > 0 && <span className="adm-badge">{pendentes}</span>}</button>
@@ -91,6 +93,7 @@ export default function Admin() {
       {aba === 'avisos' && <Avisos key={nonce} aoIr={ir} aoMudar={contarAvisos} />}
       {aba === 'imoveis' && <Imoveis key={nonce} />}
       {aba === 'pipeline' && <Pipeline key={nonce} abrirId={abrirLead} aoAbrir={setAbrirLead} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} />}
+      {aba === 'potencial' && <PotencialPagina key={nonce} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'contatos' && <Contatos key={nonce} abrirId={abrirContato} aoAbrirNegocio={(id) => { setAbrirLead(id); setAbrirContato(null); setAba('pipeline'); }} />}
       {aba === 'tarefas' && <TarefasPainel key={nonce} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'agenda' && <Agenda key={nonce} aoAbrirLead={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}

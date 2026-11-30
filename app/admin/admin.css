@@ -450,3 +450,5 @@
 .pot-saidas, .pot-cabem { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
 .pot-taxas summary { cursor: pointer; font-weight: 600; }
 .pot-bancos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.pot-achado { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.pot-achado:hover { border-color: var(--preto); }
