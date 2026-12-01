@@ -865,3 +865,28 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
   .art-lista { grid-template-columns: 1fr; }
   .art-hero { padding: 72px 0 48px; }
 }
+
+/* Aviso de cookies por categoria */
+.cookie .cookie-txt { margin: 0; }
+.cookie .cookie-txt a { color: #fff; }
+.cookie .cookie-link { background: none; border: 0; color: #ddd; text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: .82rem; padding: 10px 6px; min-height: 40px; cursor: pointer; }
+.cookie-aberto { max-width: 520px; max-height: 80vh; overflow-y: auto; }
+.cookie .cookie-tit { display: block; color: #fff; font-size: .95rem; margin-bottom: 10px; }
+.cookie-cats { display: flex; flex-direction: column; gap: 10px; }
+.cookie-cat { border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px 12px; }
+.cookie-cat label { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; cursor: pointer; }
+.cookie-cat label > span { display: flex; flex-direction: column; gap: 3px; }
+.cookie-cat b { color: #fff; }
+.cookie-cat small { color: #aaa; font-size: .78rem; line-height: 1.45; }
+.cookie-cat em { font-style: normal; font-size: .72rem; color: #8fd19e; white-space: nowrap; }
+.cookie-cat input[type=checkbox] { appearance: none; flex: none; width: 42px; height: 24px; border-radius: 99px; background: #444; position: relative; cursor: pointer; transition: background .2s; margin-top: 2px; }
+.cookie-cat input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.cookie-cat input[type=checkbox]:checked { background: var(--whats); }
+.cookie-cat input[type=checkbox]:checked::after { transform: translateX(18px); }
+.cookie-cat details { margin-top: 6px; font-size: .76rem; color: #aaa; }
+.cookie-cat summary { cursor: pointer; }
+.cookie-cat ul { margin: 6px 0 0; padding-left: 18px; }
+.rodape-cookies { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+@media (max-width: 700px) { .cookie-aberto { display: block !important; } .cookie .cookie-link { padding: 8px 4px; } }
+@media (max-width: 700px) { .cookie { flex-direction: column; align-items: stretch; } .cookie .acoes { flex-wrap: wrap; } .cookie .acoes .btn { flex: 1 1 100%; } }
+.cookie .btn-borda { color: #ddd; border-color: #555; background: transparent; }

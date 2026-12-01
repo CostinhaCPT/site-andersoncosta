@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SITE } from '@/lib/site';
 import { bairros } from '@/lib/imoveis';
+import { AbrirCookies } from './Cookies';
 export default function Rodape() {
   return (
     <footer className="rodape">
@@ -26,6 +27,7 @@ export default function Rodape() {
             <Link href="/blog/">Blog</Link>
             <Link href="/anuncie-seu-imovel/">Quero vender meu imóvel</Link>
             <Link href="/politica-de-privacidade/">Política de privacidade</Link>
+            <AbrirCookies className="rodape-cookies" />
           </div>
         </div>
         <div className="base"><span>© {new Date().getFullYear()} Anderson Costa, Corretor de Imóveis, {SITE.creci}.</span><span>Imagens e valores sujeitos a alteração sem aviso prévio.</span></div>
