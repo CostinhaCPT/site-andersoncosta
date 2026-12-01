@@ -4,6 +4,8 @@ import { SITE } from '@/lib/site';
 import { origem } from '@/lib/whats';
 import { mapearImovel } from '@/lib/mapear.mjs';
 import Render from './Render';
+import { imovelPrincipal } from './Premium';
+import { contarImovel, evento } from '@/lib/whats';
 
 function sessao() {
   try {
@@ -40,6 +42,13 @@ export default function LpPublica() {
       document.title = d.tipo === 'curadoria' ? 'Sua curadoria · Anderson Costa Imóveis' : 'Anderson Costa Imóveis';
       window.dispatchEvent(new CustomEvent('lp-chat', { detail: !!d.opcoes?.chat }));
       registrar('abriu', { variante: d.variante || null, ref: document.referrer || null });
+      // Imóvel principal da página: vira "ViewContent" para remarketing por imóvel e conta no relatório do proprietário
+      const pr = imovelPrincipal(d, mapa);
+      if (pr?.codigo) {
+        window.__acImovel = { codigo: pr.codigo, valor: pr.preco || null };
+        evento('imovel_view', { imovel: pr.codigo, content_type: 'home_listing', valor: pr.preco || null, currency: 'BRL', origem_pagina: 'lp' });
+        contarImovel(pr.codigo, 'view');
+      }
     }).catch(() => setLp(null));
   }, []);
 

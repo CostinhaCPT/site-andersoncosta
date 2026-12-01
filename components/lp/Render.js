@@ -7,11 +7,12 @@ import { videoEmbed } from '@/lib/admin/opcoes';
 import { abrirWhats, evento } from '@/lib/whats';
 import Analise from '@/components/Analise';
 import Galeria from '@/components/Galeria';
+import { Ambientes, AnaliseRapida, Bairro, Final, HeroManchete, HtmlLivre, Letreiro, Numeros, estiloTema, imovelPrincipal } from './Premium';
 
 const subst = (t, nome) => String(t || '').replaceAll('{nome}', nome || '').replace(/^,\s*/, '').replace(/\s+,/g, ',');
 const paragrafos = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 
-export default function Render({ lp, imoveis = {}, previa = false, aoEvento = () => {} }) {
+export default function Render({ lp, imoveis = {}, previa = false, aoEvento = () => {}, selecionado = null, aoSelecionar = null }) {
   const nome = lp.primeiro_nome || (previa ? 'Mariana' : '');
   const h = lp.hero || {};
   const primeiraFoto = (() => {
@@ -25,7 +26,7 @@ export default function Render({ lp, imoveis = {}, previa = false, aoEvento = ()
     return null;
   })();
   const imagem = h.imagem || primeiraFoto;
-  const temForm = (lp.blocos || []).some((b) => b.tipo === 'formulario');
+  const temForm = (lp.blocos || []).some((b) => b.tipo === 'formulario' || b.tipo === 'analise_rapida');
 
   const acaoHero = (e) => {
     if (h.cta_acao === 'whatsapp' || (h.cta_acao === 'formulario' && !temForm)) {
@@ -34,8 +35,12 @@ export default function Render({ lp, imoveis = {}, previa = false, aoEvento = ()
     }
   };
 
+  const tema = lp.opcoes?.tema || {};
+  const manchete = h.estilo === 'manchete';
+  const principal = imovelPrincipal(lp, imoveis);
   return (
-    <div className="lp">
+    <div className={`lp${tema.fonte ? ` lp-tema` : ''} lp-fundo-${tema.fundo || 'claro'}`} style={estiloTema(tema)}>
+      {manchete ? <HeroManchete lp={lp} h={h} imagem={imagem} principal={principal} titulo={subst(h.titulo, nome)} eyebrow={subst(h.eyebrow, nome)} subtitulo={subst(h.subtitulo, nome)} acaoHero={acaoHero} temForm={temForm} /> : <>
       <header className="lp-topo">
         <div className="wrap"><img src="/marca/anderson-costa-horizontal-preto.svg" alt="Anderson Costa Imóveis" height="24" /><span>{SITE.creci}</span></div>
       </header>
@@ -49,8 +54,11 @@ export default function Render({ lp, imoveis = {}, previa = false, aoEvento = ()
           )}
         </div>
       </section>
+      </>}
       <div id="lp-conteudo">
-        {(lp.blocos || []).map((b) => <Bloco key={b.id} b={b} lp={lp} imoveis={imoveis} nome={nome} previa={previa} aoEvento={aoEvento} />)}
+        {(lp.blocos || []).map((b) => (aoSelecionar
+          ? <div key={b.id} className={`lp-sel${selecionado === b.id ? ' on' : ''}`} data-bloco={b.id} onClickCapture={(e) => { e.preventDefault(); e.stopPropagation(); aoSelecionar(b.id); }}><Bloco b={b} lp={lp} imoveis={imoveis} nome={nome} previa={previa} aoEvento={aoEvento} /></div>
+          : <Bloco key={b.id} b={b} lp={lp} imoveis={imoveis} nome={nome} previa={previa} aoEvento={aoEvento} />))}
       </div>
       <footer className="lp-rodape">
         <div className="wrap">
@@ -169,6 +177,13 @@ function Bloco({ b, lp, imoveis, nome, previa, aoEvento }) {
       return <section className="lp-sec"><div className="wrap">{d.titulo && <h2>{d.titulo}</h2>}<Galeria fotos={d.fotos} titulo={d.titulo || 'Fotos'} /></div></section>;
     case 'formulario':
       return <Formulario d={d} lp={lp} previa={previa} aoEvento={aoEvento} />;
+    case 'letreiro': return <Letreiro d={d} />;
+    case 'numeros': return <Numeros d={d} im={im} />;
+    case 'ambientes': return <Ambientes d={d} nome={nome} />;
+    case 'bairro': return <Bairro d={d} im={im} />;
+    case 'analise_rapida': return <AnaliseRapida d={d} lp={lp} im={im || imovelPrincipal(lp, imoveis)} previa={previa} aoEvento={aoEvento} />;
+    case 'html': return <HtmlLivre d={d} previa={previa} />;
+    case 'final': return <Final d={{ ...d, titulo: subst(d.titulo, nome) }} im={im || imovelPrincipal(lp, imoveis)} nome={nome} previa={previa} aoEvento={aoEvento} />;
     case 'cta':
       return (
         <section className="lp-sec escuro lp-cta">

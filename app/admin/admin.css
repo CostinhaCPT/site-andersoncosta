@@ -553,3 +553,16 @@
 .ficha-prox input { background: #1c1c1c !important; color: #fff !important; border-color: #3d3d3d !important; color-scheme: dark; }
 @media (max-width: 1100px) { .ficha-esq, .ficha-dir { max-width: none; } }
 @media (max-width: 900px) { .ficha-meio { order: -1; } .ficha-esq { order: -2; } }
+
+/* Construtor de páginas: fontes, prévia por tamanho de tela */
+.adm-fontes { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.adm-fontes button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; cursor: pointer; text-align: left; }
+.adm-fontes button span { font-size: 1.25rem; line-height: 1.1; }
+.adm-fontes button small { color: var(--texto-2); font-size: .7rem; }
+.adm-fontes button.on { border: 2px solid var(--preto); }
+.adm-lp-disp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.adm-lp-disp button { min-height: 36px; padding: 0 12px; border: 1px solid var(--linha); border-radius: 8px; background: #fff; font: 600 .8rem var(--corpo); cursor: pointer; }
+.adm-lp-disp button.on { background: var(--preto); color: #fff; border-color: var(--preto); }
+.adm-lp-disp small { color: var(--texto-2); margin-left: auto; }
+.adm-moldura-ext { margin: 0 auto; transition: max-width .25s; }
+.adm-moldura-frame { display: block; width: 100%; border: 0; background: #fff; }

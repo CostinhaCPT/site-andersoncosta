@@ -4,7 +4,8 @@ import { sb, BUCKET, urlPublica } from '@/lib/admin/cliente';
 import { processarFoto } from '@/lib/admin/imagem';
 import { slugify } from '@/lib/admin/opcoes';
 import { chamarAdmin, dataCurta, fone } from '@/lib/admin/ia';
-import { BLOCOS, MODELOS, novoBloco, novoId, slugAleatorio } from '@/lib/lp';
+import { BLOCOS, FONTES, FUNDOS, MODELOS, novoBloco, novoId, slugAleatorio } from '@/lib/lp';
+import Moldura from './Moldura';
 import { mapearImovel } from '@/lib/mapear.mjs';
 import { SITE } from '@/lib/site';
 import Render from '@/components/lp/Render';
@@ -65,9 +66,11 @@ export default function Lps() {
       {aba === 'busca' ? <BuscaCuradoria im={im} aoAbrir={(lp) => { carregar(); setEditando(lp); }} /> : (<>
       <div className="adm-acoes" style={{ justifyContent: 'flex-start', marginBottom: 14 }}>
         <button className="adm-btn adm-primario" onClick={() => setCriando('curadoria')}>+ Curadoria</button>
+        <button className="adm-btn" onClick={() => setCriando('imovel')}>+ Página de imóvel</button>
+        <button className="adm-btn" onClick={() => setCriando('captacao')}>+ Captação de proprietário</button>
         <button className="adm-btn" onClick={() => setCriando('campanha')}>+ Página de campanha</button>
       </div>
-      {criando && <NovaLp tipo={criando} im={im} aoFechar={() => setCriando(null)} aoCriar={(lp) => { setCriando(null); setEditando(lp); }} />}
+      {criando && <NovaLp modelo={criando} tipo={criando === 'curadoria' ? 'curadoria' : 'campanha'} im={im} aoFechar={() => setCriando(null)} aoCriar={(lp) => { setCriando(null); setEditando(lp); }} />}
       {erro && <p className="adm-erro">{erro}</p>}
       {!lps ? <p className="adm-sub">Carregando…</p> : !lps.length ? <p className="adm-sub">Nenhuma página ainda. Comece por uma curadoria para um lead.</p> : (
         <ul className="adm-lista">
@@ -113,12 +116,26 @@ function SeletorImoveis({ im, valor, aoMudar }) {
   );
 }
 
-function NovaLp({ tipo, im, aoFechar, aoCriar }) {
+// Modelo "página de imóvel": já sai com os dados e fotos do cadastro
+function preencherImovel(blocos, i) {
+  const fotos = i.fotos || [];
+  return blocos.map((b) => {
+    const d = { ...b.dados };
+    if (b.tipo === 'letreiro') d.itens = (i.destaques || []).slice(0, 6).length ? (i.destaques || []).slice(0, 6) : d.itens;
+    if (b.tipo === 'numeros' || b.tipo === 'bairro') d.codigo = i.codigo;
+    if (b.tipo === 'bairro') d.nome = i.bairro || '';
+    if (b.tipo === 'ambientes') d.itens = fotos.slice(1, 4).map((foto) => ({ titulo: '', texto: '', foto }));
+    if (b.tipo === 'final') { d.foto = fotos[2] || fotos[0] || ''; d.mensagem = `Oi, Anderson! Quero agendar uma visita no ${i.codigo} (${i.titulo}).`; }
+    return { ...b, dados: d };
+  });
+}
+
+function NovaLp({ modelo, tipo, im, aoFechar, aoCriar }) {
   const [leads, setLeads] = useState([]);
   const [f, setF] = useState({ lead_id: '', codigos: [], objetivo: '', publico: '', angulo: '', notas: '' });
   // Campos do topo escolhidos já na criação; o que ficar vazio vem do modelo ou da IA.
   const [h, setH] = useState({ eyebrow: '', titulo: '', subtitulo: '', cta_texto: '', cta_acao: '' });
-  const modeloHero = MODELOS[tipo]().hero;
+  const modeloHero = MODELOS[modelo]().hero;
   const [ocupado, setOcupado] = useState('');
   const [erro, setErro] = useState('');
   useEffect(() => {
@@ -129,10 +146,18 @@ function NovaLp({ tipo, im, aoFechar, aoCriar }) {
     if (tipo === 'curadoria' && !f.lead_id) return setErro('Escolha o lead.');
     setErro(''); setOcupado(comIa ? 'A IA está montando a página…' : 'Criando…');
     try {
-      const base = MODELOS[tipo]();
-      let nome = tipo === 'curadoria' ? `Curadoria · ${leads.find((l) => l.id === f.lead_id)?.nome || ''}` : (f.objetivo || 'Nova campanha');
+      const base = MODELOS[modelo]();
+      const i0 = f.codigos[0] ? im.mapa[f.codigos[0]] : null;
+      let nome = tipo === 'curadoria' ? `Curadoria · ${leads.find((l) => l.id === f.lead_id)?.nome || ''}` : modelo === 'imovel' && i0 ? `${i0.codigo} · ${i0.titulo}` : modelo === 'captacao' ? (f.objetivo || 'Captação de proprietários') : (f.objetivo || 'Nova campanha');
       let hero = base.hero, blocos = base.blocos;
-      if (comIa) {
+      if (modelo === 'imovel' && i0) blocos = preencherImovel(blocos, i0);
+      if (modelo === 'imovel' && i0) hero = { ...hero, eyebrow: `${i0.bairro} · ${i0.cidade}`, titulo: i0.titulo };
+      if (comIa && (modelo === 'imovel' || modelo === 'captacao')) {
+        // Nos modelos premium a IA só escreve o topo; os blocos já vêm montados com os dados do imóvel
+        const r = await chamarAdmin({ acao: 'lp', tipo, ...f });
+        const t = r.hero || {};
+        hero = { ...hero, ...(t.eyebrow ? { eyebrow: t.eyebrow } : {}), ...(t.titulo ? { titulo: t.titulo } : {}), ...(t.subtitulo ? { subtitulo: t.subtitulo } : {}) };
+      } else if (comIa) {
         const r = await chamarAdmin({ acao: 'lp', tipo, ...f });
         hero = { ...base.hero, ...r.hero }; blocos = r.blocos?.length ? r.blocos : blocos; nome = r.nome || nome;
       } else if (f.codigos.length) {
@@ -152,7 +177,7 @@ function NovaLp({ tipo, im, aoFechar, aoCriar }) {
   return (
     <div className="adm-modal" role="dialog" onClick={(e) => e.target === e.currentTarget && !ocupado && aoFechar()}>
       <div className="adm-modal-caixa">
-        <h2>{tipo === 'curadoria' ? 'Nova curadoria' : 'Nova página de campanha'}</h2>
+        <h2>{{ curadoria: 'Nova curadoria', imovel: 'Nova página de imóvel', captacao: 'Nova página de captação' }[modelo] || 'Nova página de campanha'}</h2>
         {tipo === 'curadoria' ? (
           <label className="adm-campo"><span>Para qual lead</span>
             <select value={f.lead_id} onChange={(e) => setF({ ...f, lead_id: e.target.value })}>
@@ -167,7 +192,7 @@ function NovaLp({ tipo, im, aoFechar, aoCriar }) {
             <label className="adm-campo"><span>Ângulo do anúncio</span><input placeholder="Ex.: custo total sem surpresa, com ITBI e escritura" value={f.angulo} onChange={(e) => setF({ ...f, angulo: e.target.value })} /></label>
           </>
         )}
-        <div className="adm-campo"><span>Imóveis {tipo === 'curadoria' ? '(até 3 é o ideal)' : ''}</span><SeletorImoveis im={im} valor={f.codigos} aoMudar={(c) => setF({ ...f, codigos: c })} /></div>
+        <div className="adm-campo"><span>{modelo === 'imovel' ? 'Imóvel da página (o primeiro marcado)' : `Imóveis ${tipo === 'curadoria' ? '(até 3 é o ideal)' : ''}`}</span><SeletorImoveis im={im} valor={f.codigos} aoMudar={(c) => setF({ ...f, codigos: c })} /></div>
         <div className="adm-campo"><span>Topo da página (opcional)</span>
           <p className="adm-sub" style={{ margin: 0 }}>O que você preencher fica como está, mesmo com a IA. O que deixar vazio vem do modelo ou da IA. Use {'{nome}'} para o primeiro nome do lead.</p>
           <input placeholder={`Linha de cima · ${modeloHero.eyebrow || ''}`} value={h.eyebrow} onChange={(e) => setH({ ...h, eyebrow: e.target.value })} />
@@ -200,10 +225,13 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
   const [salvando, setSalvando] = useState(false);
   const [mudou, setMudou] = useState(false);
   const [adicionando, setAdicionando] = useState(false);
+  const [largura, setLargura] = useState('100%');
   const arrastando = useRef(null);
   const m = metricas(eventos);
 
   const setHero = (k) => (e) => setF((x) => ({ ...x, hero: { ...x.hero, [k]: e.target.value } }));
+  const setTema = (k, v) => setF((x) => ({ ...x, opcoes: { ...x.opcoes, tema: { ...(x.opcoes.tema || {}), [k]: v } } }));
+  const selecionar = (id) => { setAberto(id); setTimeout(() => document.getElementById(`blk-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
   const setBloco = (id, dados) => setF((x) => ({ ...x, blocos: x.blocos.map((b) => (b.id === id ? { ...b, dados: { ...b.dados, ...dados } } : b)) }));
   const mover = (de, para) => setF((x) => {
     if (para < 0 || para >= x.blocos.length) return x;
@@ -276,6 +304,22 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
           </div>
 
           <div className="adm-bloco">
+            <h2>Visual</h2>
+            <div className="adm-fontes">
+              {Object.entries(FONTES).map(([k, v]) => (
+                <button key={k} type="button" className={(f.opcoes.tema?.fonte || '') === k ? 'on' : ''} onClick={() => setTema('fonte', k)}>
+                  <span style={{ fontFamily: k === 'marca' ? 'var(--titulo)' : `'${v.titulo}'` }}>{v.nome}</span><small>{v.titulo} + {v.corpo}</small>
+                </button>
+              ))}
+            </div>
+            <div className="adm-grade2">
+              <label className="adm-campo"><span>Fundo</span><select value={f.opcoes.tema?.fundo || 'claro'} onChange={(e) => setTema('fundo', e.target.value)}>{Object.entries(FUNDOS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+              <label className="adm-campo"><span>Abertura</span><select value={f.hero.estilo || 'classico'} onChange={setHero('estilo')}><option value="classico">Clássica</option><option value="manchete">Manchete (foto cheia e título grande)</option></select></label>
+            </div>
+            {f.hero.estilo === 'manchete' && <label className="adm-check"><input type="checkbox" checked={f.hero.card !== false} onChange={(e) => setF((x) => ({ ...x, hero: { ...x.hero, card: e.target.checked } }))} /> Cartão com código e preço do imóvel</label>}
+          </div>
+
+          <div className="adm-bloco">
             <h2>Topo da página</h2>
             <p className="adm-sub" style={{ margin: 0 }}>Use {'{nome}'} para colocar o primeiro nome do lead.</p>
             <label className="adm-campo"><span>Linha de cima</span><input value={f.hero.eyebrow || ''} onChange={setHero('eyebrow')} /></label>
@@ -293,7 +337,7 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
           <h2 className="adm-secao">Blocos <small className="adm-sub">arraste para reordenar</small></h2>
           <div className="adm-blocos">
             {f.blocos.map((b, i) => (
-              <div key={b.id} className={`adm-blk ${aberto === b.id ? 'aberto' : ''}`} draggable
+              <div key={b.id} id={`blk-${b.id}`} className={`adm-blk ${aberto === b.id ? 'aberto' : ''}`} draggable
                 onDragStart={() => { arrastando.current = i; }} onDragOver={(e) => e.preventDefault()}
                 onDrop={() => { if (arrastando.current != null) mover(arrastando.current, i); arrastando.current = null; }}>
                 <div className="adm-blk-topo">
@@ -330,7 +374,13 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
         </div>
 
         <div className="adm-lp-previa">
-          <div className="adm-lp-moldura"><Render lp={lpPrevia} imoveis={im.mapa} previa /></div>
+          <div className="adm-lp-disp" role="group" aria-label="Tamanho da prévia">
+            <button className={largura === '100%' ? 'on' : ''} onClick={() => setLargura('100%')}>Computador</button>
+            <button className={largura === 820 ? 'on' : ''} onClick={() => setLargura(820)}>Tablet</button>
+            <button className={largura === 390 ? 'on' : ''} onClick={() => setLargura(390)}>Celular</button>
+            <small>Clique num bloco da prévia para editar</small>
+          </div>
+          <div className="adm-lp-moldura"><Moldura largura={largura}><Render lp={lpPrevia} imoveis={im.mapa} previa selecionado={aberto} aoSelecionar={selecionar} /></Moldura></div>
         </div>
       </div>
 
@@ -427,6 +477,37 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
     case 'galeria': return <>{campo('titulo', 'Título')}<Fotos valor={d.fotos || []} pasta={pasta} aoMudar={(fotos) => aoMudar({ fotos })} /></>;
     case 'formulario': return <>{campo('titulo', 'Título')}{campo('texto', 'Texto', 2)}{campo('botao', 'Texto do botão')}</>;
     case 'cta': return <>{campo('titulo', 'Título')}{campo('texto', 'Texto', 2)}{campo('botao', 'Texto do botão')}{campo('mensagem', 'Mensagem que abre no WhatsApp')}</>;
+    case 'letreiro': return <><label className="adm-campo"><span>Frases (uma por linha)</span><textarea rows={5} value={(d.itens || []).join('\n')} onChange={(e) => aoMudar({ itens: e.target.value.split('\n') })} /></label>
+      <label className="adm-campo"><span>Fundo</span><select value={d.fundo || 'escuro'} onChange={(e) => aoMudar({ fundo: e.target.value })}><option value="escuro">Escuro</option><option value="claro">Claro</option></select></label></>;
+    case 'numeros': {
+      const itens = d.itens || [];
+      return <>{seletorUm}<p className="adm-sub" style={{ margin: 0 }}>Vazio = área, terreno, quartos e vagas do imóvel. Para trocar, preencha abaixo (até 4).</p>
+        {[0, 1, 2, 3].map((k) => <div key={k} className="adm-grade2"><input placeholder="Número (ex.: 507)" value={itens[k]?.valor || ''} onChange={(e) => { const a = [...itens]; a[k] = { ...(a[k] || {}), valor: e.target.value }; aoMudar({ itens: a }); }} /><input placeholder="Rótulo (ex.: m² de terreno)" value={itens[k]?.rotulo || ''} onChange={(e) => { const a = [...itens]; a[k] = { ...(a[k] || {}), rotulo: e.target.value }; aoMudar({ itens: a }); }} /></div>)}</>;
+    }
+    case 'ambientes': {
+      const itens = d.itens || [];
+      const setI = (k, v) => aoMudar({ itens: itens.map((x, n) => (n === k ? { ...x, ...v } : x)) });
+      return <>{campo('titulo', 'Rótulo da seção')}
+        {itens.map((x, k) => (
+          <div key={k} className="adm-item">
+            <div className="adm-item-topo"><b>Aba {k + 1}</b><button onClick={() => aoMudar({ itens: itens.filter((_, n) => n !== k) })}>×</button></div>
+            <label className="adm-campo"><span>Título (curto e forte)</span><input placeholder="Ex.: Tudo no mesmo nível." value={x.titulo || ''} onChange={(e) => setI(k, { titulo: e.target.value })} /></label>
+            <label className="adm-campo"><span>Texto</span><textarea rows={3} value={x.texto || ''} onChange={(e) => setI(k, { texto: e.target.value })} /></label>
+            <FotoUnica valor={x.foto} pasta={pasta} aoMudar={(u) => setI(k, { foto: u })} rotulo="Foto" />
+          </div>
+        ))}
+        <button className="adm-btn" onClick={() => aoMudar({ itens: [...itens, { titulo: '', texto: '', foto: '' }] })}>+ Aba</button></>;
+    }
+    case 'bairro': {
+      const dist = d.distancias || [];
+      return <>{seletorUm}{campo('nome', 'Nome do bairro (vazio = o do imóvel)')}{campo('texto', 'Texto', 3)}
+        <FotoUnica valor={d.foto} pasta={pasta} aoMudar={(u) => aoMudar({ foto: u })} rotulo="Foto dentro das letras (vazio = capa do imóvel)" />
+        <span className="adm-sub">Tempos de carro (o Google Maps preenche quando a chave estiver configurada)</span>
+        {[0, 1, 2, 3].map((k) => <div key={k} className="adm-grade2"><input placeholder="Lugar (ex.: Centro)" value={dist[k]?.lugar || ''} onChange={(e) => { const a = [...dist]; a[k] = { ...(a[k] || {}), lugar: e.target.value }; aoMudar({ distancias: a }); }} /><input inputMode="numeric" placeholder="Minutos" value={dist[k]?.minutos || ''} onChange={(e) => { const a = [...dist]; a[k] = { ...(a[k] || {}), minutos: e.target.value.replace(/\D/g, '') }; aoMudar({ distancias: a }); }} /></div>)}</>;
+    }
+    case 'analise_rapida': return <>{seletorUm}{campo('titulo', 'Título')}{campo('texto', 'Texto', 3)}{campo('botao', 'Texto do botão')}<p className="adm-sub" style={{ margin: 0 }}>Quem envia vira lead no Pipeline com renda e entrada no Potencial.</p></>;
+    case 'html': return <>{campo('codigo', 'Código HTML (roda isolado do resto da página)', 8)}<label className="adm-campo"><span>Altura em pixels</span><input inputMode="numeric" value={d.altura || 480} onChange={(e) => aoMudar({ altura: e.target.value.replace(/\D/g, '') })} /></label><p className="adm-sub" style={{ margin: 0 }}>Não cole aqui códigos de rastreamento (Pixel, GTM): eles já estão no site e duplicariam os números.</p></>;
+    case 'final': return <>{campo('titulo', 'Título')}<FotoUnica valor={d.foto} pasta={pasta} aoMudar={(u) => aoMudar({ foto: u })} rotulo="Foto de fundo (vazio = foto do imóvel)" />{campo('botao', 'Texto do botão')}{campo('mensagem', 'Mensagem que abre no WhatsApp')}</>;
     default: return null;
   }
 }
