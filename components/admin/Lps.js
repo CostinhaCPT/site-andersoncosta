@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sb, BUCKET, urlPublica } from '@/lib/admin/cliente';
 import { processarFoto } from '@/lib/admin/imagem';
 import { slugify } from '@/lib/admin/opcoes';
-import { chamarAdmin, dataCurta, fone } from '@/lib/admin/ia';
+import { chamarAdmin, chamarFuncao, dataCurta, fone } from '@/lib/admin/ia';
 import { BLOCOS, FONTES, FUNDOS, MODELOS, novoBloco, novoId, slugAleatorio } from '@/lib/lp';
 import Moldura from './Moldura';
 import { mapearImovel } from '@/lib/mapear.mjs';
@@ -502,7 +502,7 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
       const dist = d.distancias || [];
       return <>{seletorUm}{campo('nome', 'Nome do bairro (vazio = o do imóvel)')}{campo('texto', 'Texto', 3)}
         <FotoUnica valor={d.foto} pasta={pasta} aoMudar={(u) => aoMudar({ foto: u })} rotulo="Foto dentro das letras (vazio = capa do imóvel)" />
-        <span className="adm-sub">Tempos de carro (o Google Maps preenche quando a chave estiver configurada)</span>
+        <CalcularTempos d={d} im={im} aoMudar={aoMudar} />
         {[0, 1, 2, 3].map((k) => <div key={k} className="adm-grade2"><input placeholder="Lugar (ex.: Centro)" value={dist[k]?.lugar || ''} onChange={(e) => { const a = [...dist]; a[k] = { ...(a[k] || {}), lugar: e.target.value }; aoMudar({ distancias: a }); }} /><input inputMode="numeric" placeholder="Minutos" value={dist[k]?.minutos || ''} onChange={(e) => { const a = [...dist]; a[k] = { ...(a[k] || {}), minutos: e.target.value.replace(/\D/g, '') }; aoMudar({ distancias: a }); }} /></div>)}</>;
     }
     case 'analise_rapida': return <>{seletorUm}{campo('titulo', 'Título')}{campo('texto', 'Texto', 3)}{campo('botao', 'Texto do botão')}<p className="adm-sub" style={{ margin: 0 }}>Quem envia vira lead no Pipeline com renda e entrada no Potencial.</p></>;
@@ -510,6 +510,35 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
     case 'final': return <>{campo('titulo', 'Título')}<FotoUnica valor={d.foto} pasta={pasta} aoMudar={(u) => aoMudar({ foto: u })} rotulo="Foto de fundo (vazio = foto do imóvel)" />{campo('botao', 'Texto do botão')}{campo('mensagem', 'Mensagem que abre no WhatsApp')}</>;
     default: return null;
   }
+}
+
+// Tempos de carro pelo Google Maps, a partir do centro do bairro (nunca do endereço do imóvel)
+const DESTINOS_PADRAO = ['Centro', 'Shopping Breithaupt', 'Hospital São José', 'Parque Malwee'];
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function CalcularTempos({ d, im, aoMudar }) {
+  const [estado, setEstado] = useState('');
+  const i = d.codigo ? im.mapa[String(d.codigo).toUpperCase()] : null;
+  const bairro = d.nome || i?.bairro || '';
+  const cidade = i?.cidade || 'Jaraguá do Sul';
+  const calcular = async () => {
+    if (!bairro) { setEstado('Escolha o imóvel ou escreva o bairro.'); return; }
+    setEstado('Calculando no Google Maps…');
+    try {
+      const geo = (await import('@/data/bairros-geo.json')).default;
+      const ponto = geo[`${semAcento(cidade)}|${semAcento(bairro)}`];
+      const lugares = (d.distancias || []).map((x) => x?.lugar).filter(Boolean);
+      const r = await chamarFuncao('mapas', { bairro, cidade, destinos: lugares.length ? lugares : DESTINOS_PADRAO, lat: ponto?.[0], lng: ponto?.[1] });
+      aoMudar({ distancias: r.itens.filter((x) => x.minutos).map((x) => ({ lugar: x.lugar, minutos: String(x.minutos) })) });
+      setEstado(`Pronto. Tempos de carro a partir do centro do bairro ${bairro}, sem trânsito.`);
+    } catch (e) { setEstado('Não calculou: ' + e.message); }
+  };
+  return (
+    <div className="adm-campo">
+      <span>Tempos de carro (lugares abaixo; vazio = Centro, Shopping, Hospital e Parque Malwee)</span>
+      <button type="button" className="adm-btn" onClick={calcular}>Calcular com o Google Maps</button>
+      {estado && <small>{estado}</small>}
+    </div>
+  );
 }
 
 function Avulso({ a, pasta, aoMudar }) {
