@@ -529,3 +529,27 @@
 .cur-card .adm-link { align-self: flex-start; padding: 6px 12px 10px; font-size: .8rem; }
 @media (max-width: 900px) { .dia-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dia-topo h1 { font-size: 1.5rem !important; } }
 @media (max-width: 560px) { .cur-cards { grid-template-columns: 1fr; } .cur-foto { height: 140px; } }
+
+/* Ficha do cliente em 3 colunas (AC CRM 2.0) */
+.adm-conteudo .adm-pagina.ficha { max-width: 1480px; }
+.ficha-grade { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin-top: 8px; }
+.ficha-esq { flex: 1 1 280px; max-width: 340px; min-width: 0; }
+.ficha-meio { flex: 999 1 440px; min-width: 0; }
+.ficha-dir { flex: 1 1 300px; max-width: 380px; min-width: 0; }
+.ficha-quem { display: flex; align-items: center; gap: 12px; }
+.ficha-quem h1 { font-size: 1.15rem !important; margin: 0 !important; line-height: 1.25; }
+.ficha-quem .adm-sub { margin: 2px 0 0; }
+.ficha-avatar { flex: none; width: 50px; height: 50px; border-radius: 999px; background: var(--preto); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.ficha-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ficha-chips > span { font-size: .74rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--papel); border: 1px solid var(--linha); }
+.ficha-chips .adm-termo { border: 0; }
+.ficha-atalhos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ficha-atalhos a, .ficha-atalhos button { min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--linha); border-radius: 10px; background: #fff; color: var(--texto); font: 600 .78rem var(--corpo); text-decoration: none; cursor: pointer; }
+.ficha-atalhos a.zap { background: var(--whats); border-color: var(--whats); color: #fff; }
+.ficha-prox { background: var(--preto); color: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+.ficha-prox.vencida { background: #5c1f10; }
+.ficha-rot { font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--prata); }
+.ficha-prox .adm-campo > span { color: var(--prata); }
+.ficha-prox input { background: #1c1c1c !important; color: #fff !important; border-color: #3d3d3d !important; color-scheme: dark; }
+@media (max-width: 1100px) { .ficha-esq, .ficha-dir { max-width: none; } }
+@media (max-width: 900px) { .ficha-meio { order: -1; } .ficha-esq { order: -2; } }

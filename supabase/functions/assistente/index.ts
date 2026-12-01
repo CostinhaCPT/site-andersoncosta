@@ -191,8 +191,11 @@ async function sugerirCuradorias() {
   const { data: ls } = await sb.from("leads").select("id, nome, etapa, regioes, faixa_max, pagamento, imoveis_interesse, campos, nao_contatar")
     .in("etapa", ["em_conversa", "qualificado"]).eq("nao_contatar", false).gte("ultima_atividade", desde).order("ultima_atividade", { ascending: false }).limit(60);
   let feitas = 0;
+  // Estoque de no máximo 10 sugestões esperando: não adianta gerar mais do que o Anderson consegue validar
+  const { count: pendentes } = await sb.from("leads").select("id", { count: "exact", head: true }).eq("campos->curadoria->>status", "sugerida");
+  if ((pendentes ?? 0) >= 10) return 0;
   for (const l of (ls ?? []) as any[]) {
-    if (feitas >= 3) break;
+    if (feitas >= Math.min(3, 10 - (pendentes ?? 0))) break;
     if (l.campos?.curadoria) continue;
     if (!(l.imoveis_interesse ?? []).length && !(l.regioes ?? []).length) continue;
     const r = await montarCuradoria(l);
@@ -310,14 +313,22 @@ async function fila() {
   }
   conversas.sort((a, b) => Number(b.esperando) - Number(a.esperando) || String(a.ultima).localeCompare(String(b.ultima)));
   const esfriando = ((ls ?? []) as any[]).map((l) => ({ tipo: "lead", id: l.id, lead: lead(l), etapa: l.etapa, ultima: l.ultima_atividade, imovel: l.imovel_codigo }));
-  const { data: lc } = await sb.from("leads").select("id, nome, whatsapp, etapa, regioes, imoveis_interesse, campos").eq("campos->curadoria->>status", "sugerida").limit(20);
+  // Até 5 curadorias por dia: primeiro quem já contou a renda, está qualificado e falou por último. O resto fica guardado.
+  const { data: lcTodas } = await sb.from("leads").select("id, nome, whatsapp, etapa, regioes, imoveis_interesse, campos, ultima_atividade").eq("campos->curadoria->>status", "sugerida").limit(60);
+  const prioridade = (l: any) => {
+    const dias = (Date.now() - Date.parse(l.ultima_atividade ?? 0)) / 864e5;
+    return (l.campos?.potencial?.renda ? 3 : 0) + (l.etapa === "qualificado" ? 2 : 0) + (dias <= 1 ? 2 : dias <= 3 ? 1 : 0);
+  };
+  const ordenadas = ((lcTodas ?? []) as any[]).sort((a, b) => prioridade(b) - prioridade(a) || String(b.ultima_atividade).localeCompare(String(a.ultima_atividade)));
+  const lc = ordenadas.slice(0, 5);
+  const curadoriasGuardadas = Math.max(0, ordenadas.length - lc.length);
   const todosCods = [...new Set(((lc ?? []) as any[]).flatMap((l) => l.campos?.curadoria?.codigos ?? []))];
   const { data: imc } = todosCods.length ? await sb.from("imoveis").select("codigo, titulo, bairro, preco, slug").in("codigo", todosCods) : { data: [] as any[] };
   const curadorias = ((lc ?? []) as any[]).map((l) => ({ tipo: "curadoria", lead: lead(l), etapa: l.etapa, motivo: l.campos.curadoria.motivo ?? "", teto: l.campos.curadoria.teto ?? null,
     renda: l.campos?.potencial?.renda ?? null, interesse: l.imoveis_interesse ?? [],
     imoveis: (l.campos.curadoria.codigos ?? []).map((c: string) => (imc ?? []).find((i: any) => i.codigo === c) ?? { codigo: c }) }));
   const total = agoraL.length + hojeL.length + perguntas.length + curadorias.length + conversas.filter((c) => c.esperando).length + esfriando.length;
-  return { gerado_em: new Date().toISOString(), total, agora: agoraL, curadorias, perguntas, hoje: hojeL, conversas, esfriando, revisar: pente.length };
+  return { gerado_em: new Date().toISOString(), total, agora: agoraL, curadorias, curadorias_guardadas: curadoriasGuardadas, perguntas, hoje: hojeL, conversas, esfriando, revisar: pente.length };
 }
 
 function textoFila(f: any, modo: "manha" | "fim", movidas = 0) {

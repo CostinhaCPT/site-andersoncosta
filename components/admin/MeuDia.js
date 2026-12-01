@@ -77,6 +77,7 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
 
           <Bloco id="dia-cur" titulo="Curadorias para validar" sub="A Lu montou com o que o cliente contou. Troque o que quiser e aprove: ela envia e a sua mensagem pessoal fica pronta." n={(f.curadorias || []).length}>
             {(f.curadorias || []).map((c) => <Curadoria key={c.lead?.id} c={c} aoFeito={carregar} aoAbrirNegocio={aoAbrirNegocio} />)}
+            {f.curadorias_guardadas > 0 && <p className="adm-sub">Mais {f.curadorias_guardadas} guardada{f.curadorias_guardadas > 1 ? 's' : ''}. Sobem para cá conforme você aprova ou descarta.</p>}
           </Bloco>
 
           <Bloco id="dia-perg" titulo="Perguntas que só você responde" sub="Uma resposta vale para todos os clientes do mesmo imóvel. A Lu repassa com as palavras dela e guarda no imóvel." n={f.perguntas.length}>

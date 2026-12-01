@@ -215,96 +215,125 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
     if (error) setMsg('Não excluiu: ' + error.message); else aoFechar(true);
   };
 
+  const iniciais = String(f.nome || f.titulo || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
+  const irPara = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const vencida = f.proximaEm && new Date(deLocal(f.proximaEm)) < new Date();
   return (
-    <section className="adm-pagina adm-editor">
+    <section className="adm-pagina adm-editor ficha">
       <button className="adm-link" onClick={() => aoFechar(mudou)}>← Voltar ao pipeline</button>
-      <div className="adm-cabeca">
-        <div><h1>{novo ? (captacao ? 'Nova captação' : 'Novo negócio') : f.titulo || f.nome || 'Negócio'}</h1>
-          <p className="adm-sub">Funil de {FUNIS[lead.funil || 'compra'].nome}{lead.contato_id && <> · <button className="adm-link" onClick={() => aoAbrirContato?.(lead.contato_id)}>Abrir contato {lead.contatos?.nome || ''}</button></>}</p></div>
-        {f.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${f.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
-      </div>
+      <div className="ficha-grade">
+        <aside className="ficha-esq">
+          <div className="adm-bloco ficha-id">
+            <div className="ficha-quem">
+              <span className="ficha-avatar" aria-hidden="true">{iniciais}</span>
+              <div><h1>{novo ? (captacao ? 'Nova captação' : 'Novo negócio') : f.titulo || f.nome || 'Negócio'}</h1>
+                <p className="adm-sub">{f.whatsTxt || 'sem WhatsApp'}{f.titulo && f.nome ? ` · ${f.nome}` : ''}</p></div>
+            </div>
+            <div className="ficha-chips">
+              <span>{rotEtapa(f.etapa || FUNIS[lead.funil || 'compra'].inicial)}</span>
+              {!novo && !captacao && <Termo l={lead} />}
+              <span>{FUNIS[lead.funil || 'compra'].nome}</span>
+              {!novo && <span>{canalDe(lead)}</span>}
+            </div>
+            {!novo && <div className="ficha-atalhos">
+              {f.whatsapp ? <a className="zap" href={`https://wa.me/${f.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a> : <span />}
+              {f.whatsapp ? <a href={`tel:+${f.whatsapp}`}>Ligar</a> : <span />}
+              <button onClick={() => irPara('ficha-tarefas')}>Tarefa</button>
+              <button onClick={() => { setNovaVisita(true); irPara('ficha-visitas'); }}>Visita</button>
+            </div>}
+            {lead.contato_id && <button className="adm-link" onClick={() => aoAbrirContato?.(lead.contato_id)}>Abrir contato {lead.contatos?.nome || ''}</button>}
+          </div>
+          <div className="adm-bloco">
+            <h2>Contato</h2>
+            <div className="adm-grade2">
+              <label className="adm-campo"><span>Nome</span><input value={f.nome || ''} onChange={set('nome')} /></label>
+              <label className="adm-campo"><span>WhatsApp</span><input type="tel" value={f.whatsTxt || ''} onChange={set('whatsTxt')} /></label>
+              <label className="adm-campo"><span>E-mail</span><input type="email" value={f.email || ''} onChange={set('email')} /></label>
+              <label className="adm-campo"><span>Canal</span>
+                <select value={f.canal || ''} onChange={set('canal')}><option value="">{lead.origem?.canal || 'Não informado'}</option>{CANAIS.map((c) => <option key={c}>{c}</option>)}</select>
+              </label>
+            </div>
+            {lead.origem?.utm_source && <p className="adm-sub">Veio de anúncio: {[lead.origem.utm_source, lead.origem.utm_campaign].filter(Boolean).join(' · ')}</p>}
+          </div>
+          <div className="adm-bloco">
+            <h2>{captacao ? 'Sobre o imóvel e o proprietário' : 'O que procura'}</h2>
+            {!captacao && <><div className="adm-grade2">
+              <label className="adm-campo"><span>Objetivo</span><input placeholder="morar ou investir" value={f.objetivo || ''} onChange={set('objetivo')} /></label>
+              <label className="adm-campo"><span>Faixa de investimento</span><input value={f.faixa_investimento || ''} onChange={set('faixa_investimento')} /></label>
+              <label className="adm-campo"><span>Regiões (separe por vírgula)</span><input value={f.regioesTxt} onChange={set('regioesTxt')} /></label>
+              <label className="adm-campo"><span>Prazo</span><input value={f.prazo || ''} onChange={set('prazo')} /></label>
+              <label className="adm-campo"><span>Pagamento</span><input value={f.pagamento || ''} onChange={set('pagamento')} /></label>
+              <label className="adm-campo"><span>Imóveis de interesse (códigos)</span><input placeholder="AC-0019, AC-0004" value={f.interesseTxt} onChange={set('interesseTxt')} /></label>
+            </div>
+            <label className="adm-campo"><span>Perfil da família</span><input value={f.perfil || ''} onChange={set('perfil')} /></label></>}
+            <label className="adm-campo"><span>Suas anotações</span><textarea rows={4} value={f.notas || ''} onChange={set('notas')} /></label>
+          </div>
+        </aside>
 
-      {!novo && !captacao && lead.termometro != null && <Termometro l={lead} />}
-      {!captacao && <Potencial f={f} setF={setF} visitas={visitas.length} />}
-      <div className="adm-bloco">
-        <h2>Negócio</h2>
-        <div className="adm-grade2">
-          <label className="adm-campo"><span>Nome do negócio</span><input placeholder={captacao ? 'Ex.: Casa do Sr. João no Amizade' : 'Ex.: Compra casa térrea, família Souza'} value={f.titulo || ''} onChange={set('titulo')} /></label>
-          <label className="adm-campo"><span>{captacao ? 'Valor pedido (R$)' : 'Valor do negócio (R$)'}</span><input inputMode="numeric" value={f.valorTxt ?? (f.valor ?? '')} onChange={set('valorTxt')} /></label>
-          <label className="adm-campo"><span>Sua comissão (%)</span><input inputMode="decimal" value={f.comissao_pct ?? 5} onChange={set('comissao_pct')} /></label>
-          <label className="adm-campo"><span>{captacao ? 'Código do imóvel captado' : 'Imóvel principal (código)'}</span><input placeholder="AC-0019" value={f.imovel_codigo || ''} onChange={set('imovel_codigo')} /></label>
+        <div className="ficha-meio">
+          <div className={`ficha-prox${vencida ? ' vencida' : ''}`}>
+            <span className="ficha-rot">{vencida ? 'Próximo passo atrasado' : 'Próximo passo'}</span>
+            <div className="adm-grade2">
+              <label className="adm-campo"><span>O que fazer</span><input placeholder="Ex.: mandar curadoria" value={f.proxima_acao || ''} onChange={set('proxima_acao')} /></label>
+              <label className="adm-campo"><span>Quando</span><input type="datetime-local" value={f.proximaEm} onChange={set('proximaEm')} /></label>
+            </div>
+          </div>
+          {!novo && <div id="ficha-tarefas"><Tarefas negocioId={lead.id} contatoId={lead.contato_id} titulo="Tarefas deste negócio" /></div>}
+          {!novo && <LinhaDoTempo contatoId={lead.contato_id} negocioIds={[lead.id]} />}
+          <div id="ficha-visitas">
+              {!novo && (
+                <div className="adm-bloco">
+                  <div className="adm-cabeca"><h2>Visitas</h2><button className="adm-btn" onClick={() => setNovaVisita(true)}>+ Agendar visita</button></div>
+                  {!visitas.length && <p className="adm-sub">Nenhuma visita ainda.</p>}
+                  {visitas.map((v) => {
+                    const [rot, cls] = STATUS_VISITA[v.status] || [v.status, ''];
+                    return <p key={v.id} className="adm-visita-mini"><span>{dataHora(v.inicio)} · {v.imovel_codigo || 'imóvel a definir'}</span><span className={`adm-status ${cls}`}>{rot}</span></p>;
+                  })}
+                  {novaVisita && <NovaVisita leadInicial={lead} aoFechar={(m) => { setNovaVisita(false); if (m) { carregarVisitas(); setMudou(true); } }} />}
+                </div>
+              )}
+          </div>
         </div>
-        {numero(f.valorTxt ?? f.valor) ? <p className="adm-sub">Comissão prevista: {brl(comissao({ valor: numero(f.valorTxt ?? f.valor), comissao_pct: numero(f.comissao_pct) ?? 5 }))}</p> : null}
-        <CamposExtras objeto="negocio" valores={f.campos || {}} onChange={(campos) => setF({ ...f, campos })} />
-      </div>
-      <div className="adm-bloco">
-        <div className="adm-grade2">
-          <label className="adm-campo"><span>Etapa</span><select value={f.etapa || FUNIS[lead.funil || 'compra'].inicial} onChange={set('etapa')}>{etapasDo(lead.funil).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-          {!captacao && <><label className="adm-campo"><span>Prazo para comprar</span><select value={f.prazo_compra || ''} onChange={set('prazo_compra')}><option value="">Não sei ainda</option>{PRAZOS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-          <label className="adm-campo"><span>Dinheiro</span><select value={f.credito || ''} onChange={set('credito')}><option value="">Não sei ainda</option>{CREDITOS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-          <label className="adm-campo"><span>Valor máximo (R$)</span><input inputMode="numeric" value={f.faixa_max ?? ''} onChange={set('faixa_max')} /></label></>}
-        </div>
-        {!captacao && <div className="adm-checks">
-          <label className="adm-check"><input type="checkbox" checked={!!f.depende_venda} onChange={set('depende_venda')} /> Depende de vender o imóvel atual</label>
-          <label className="adm-check"><input type="checkbox" checked={!!f.decisores_alinhados} onChange={set('decisores_alinhados')} /> Quem decide junto está alinhado</label>
-          <label className="adm-check"><input type="checkbox" checked={!!f.motivacao_forte} onChange={set('motivacao_forte')} /> Motivo concreto com data</label>
-        </div>}
-        <div className="adm-travas">
-          <b>Mensagens automáticas</b>
-          <label className="adm-check"><input type="checkbox" checked={!!f.nao_contatar} onChange={set('nao_contatar')} /> Não contatar nunca mais (vai para a lista de bloqueio)</label>
-          {f.automacao_pausada_ate && new Date(f.automacao_pausada_ate) > new Date()
-            ? <p className="adm-sub">Follow-up pausado até {new Date(f.automacao_pausada_ate).toLocaleDateString('pt-BR')}. <button type="button" className="adm-link" onClick={() => setF({ ...f, automacao_pausada_ate: null, pausar: false })}>Retomar</button></p>
-            : <label className="adm-check"><input type="checkbox" checked={!!f.pausar} onChange={set('pausar')} /> Pausar follow-up por 30 dias (estou conduzindo pessoalmente)</label>}
-          <p className="adm-sub">Visita marcada, proposta, venda ou perdido já param tudo sozinhos.</p>
-        </div>
-        {f.etapa === 'perdido' && <label className="adm-campo"><span>Motivo da perda</span><input value={f.motivo_perda || ''} onChange={set('motivo_perda')} /></label>}
-        <div className="adm-grade2">
-          <label className="adm-campo"><span>Próxima ação</span><input placeholder="Ex.: mandar curadoria" value={f.proxima_acao || ''} onChange={set('proxima_acao')} /></label>
-          <label className="adm-campo"><span>Quando</span><input type="datetime-local" value={f.proximaEm} onChange={set('proximaEm')} /></label>
-        </div>
-      </div>
 
-      <div className="adm-bloco">
-        <h2>Contato</h2>
-        <div className="adm-grade2">
-          <label className="adm-campo"><span>Nome</span><input value={f.nome || ''} onChange={set('nome')} /></label>
-          <label className="adm-campo"><span>WhatsApp</span><input type="tel" value={f.whatsTxt || ''} onChange={set('whatsTxt')} /></label>
-          <label className="adm-campo"><span>E-mail</span><input type="email" value={f.email || ''} onChange={set('email')} /></label>
-          <label className="adm-campo"><span>Canal</span>
-            <select value={f.canal || ''} onChange={set('canal')}><option value="">{lead.origem?.canal || 'Não informado'}</option>{CANAIS.map((c) => <option key={c}>{c}</option>)}</select>
-          </label>
-        </div>
-        {lead.origem?.utm_source && <p className="adm-sub">Veio de anúncio: {[lead.origem.utm_source, lead.origem.utm_campaign].filter(Boolean).join(' · ')}</p>}
+        <aside className="ficha-dir">
+          {!novo && !captacao && lead.termometro != null && <Termometro l={lead} />}
+          {!captacao && <Potencial f={f} setF={setF} visitas={visitas.length} />}
+          <div className="adm-bloco">
+            <h2>Negócio</h2>
+            <div className="adm-grade2">
+              <label className="adm-campo"><span>Nome do negócio</span><input placeholder={captacao ? 'Ex.: Casa do Sr. João no Amizade' : 'Ex.: Compra casa térrea, família Souza'} value={f.titulo || ''} onChange={set('titulo')} /></label>
+              <label className="adm-campo"><span>{captacao ? 'Valor pedido (R$)' : 'Valor do negócio (R$)'}</span><input inputMode="numeric" value={f.valorTxt ?? (f.valor ?? '')} onChange={set('valorTxt')} /></label>
+              <label className="adm-campo"><span>Sua comissão (%)</span><input inputMode="decimal" value={f.comissao_pct ?? 5} onChange={set('comissao_pct')} /></label>
+              <label className="adm-campo"><span>{captacao ? 'Código do imóvel captado' : 'Imóvel principal (código)'}</span><input placeholder="AC-0019" value={f.imovel_codigo || ''} onChange={set('imovel_codigo')} /></label>
+            </div>
+            {numero(f.valorTxt ?? f.valor) ? <p className="adm-sub">Comissão prevista: {brl(comissao({ valor: numero(f.valorTxt ?? f.valor), comissao_pct: numero(f.comissao_pct) ?? 5 }))}</p> : null}
+            <CamposExtras objeto="negocio" valores={f.campos || {}} onChange={(campos) => setF({ ...f, campos })} />
+          </div>
+          <div className="adm-bloco">
+            <h2>Etapa e qualificação</h2>
+            <div className="adm-grade2">
+              <label className="adm-campo"><span>Etapa</span><select value={f.etapa || FUNIS[lead.funil || 'compra'].inicial} onChange={set('etapa')}>{etapasDo(lead.funil).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+              {!captacao && <><label className="adm-campo"><span>Prazo para comprar</span><select value={f.prazo_compra || ''} onChange={set('prazo_compra')}><option value="">Não sei ainda</option>{PRAZOS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+              <label className="adm-campo"><span>Dinheiro</span><select value={f.credito || ''} onChange={set('credito')}><option value="">Não sei ainda</option>{CREDITOS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+              <label className="adm-campo"><span>Valor máximo (R$)</span><input inputMode="numeric" value={f.faixa_max ?? ''} onChange={set('faixa_max')} /></label></>}
+            </div>
+            {!captacao && <div className="adm-checks">
+              <label className="adm-check"><input type="checkbox" checked={!!f.depende_venda} onChange={set('depende_venda')} /> Depende de vender o imóvel atual</label>
+              <label className="adm-check"><input type="checkbox" checked={!!f.decisores_alinhados} onChange={set('decisores_alinhados')} /> Quem decide junto está alinhado</label>
+              <label className="adm-check"><input type="checkbox" checked={!!f.motivacao_forte} onChange={set('motivacao_forte')} /> Motivo concreto com data</label>
+            </div>}
+            <div className="adm-travas">
+              <b>Mensagens automáticas</b>
+              <label className="adm-check"><input type="checkbox" checked={!!f.nao_contatar} onChange={set('nao_contatar')} /> Não contatar nunca mais (vai para a lista de bloqueio)</label>
+              {f.automacao_pausada_ate && new Date(f.automacao_pausada_ate) > new Date()
+                ? <p className="adm-sub">Follow-up pausado até {new Date(f.automacao_pausada_ate).toLocaleDateString('pt-BR')}. <button type="button" className="adm-link" onClick={() => setF({ ...f, automacao_pausada_ate: null, pausar: false })}>Retomar</button></p>
+                : <label className="adm-check"><input type="checkbox" checked={!!f.pausar} onChange={set('pausar')} /> Pausar follow-up por 30 dias (estou conduzindo pessoalmente)</label>}
+              <p className="adm-sub">Visita marcada, proposta, venda ou perdido já param tudo sozinhos.</p>
+            </div>
+            {f.etapa === 'perdido' && <label className="adm-campo"><span>Motivo da perda</span><input value={f.motivo_perda || ''} onChange={set('motivo_perda')} /></label>}
+          </div>
+        </aside>
       </div>
-
-      <div className="adm-bloco">
-        <h2>{captacao ? 'Sobre o imóvel e o proprietário' : 'O que procura'}</h2>
-        {!captacao && <><div className="adm-grade2">
-          <label className="adm-campo"><span>Objetivo</span><input placeholder="morar ou investir" value={f.objetivo || ''} onChange={set('objetivo')} /></label>
-          <label className="adm-campo"><span>Faixa de investimento</span><input value={f.faixa_investimento || ''} onChange={set('faixa_investimento')} /></label>
-          <label className="adm-campo"><span>Regiões (separe por vírgula)</span><input value={f.regioesTxt} onChange={set('regioesTxt')} /></label>
-          <label className="adm-campo"><span>Prazo</span><input value={f.prazo || ''} onChange={set('prazo')} /></label>
-          <label className="adm-campo"><span>Pagamento</span><input value={f.pagamento || ''} onChange={set('pagamento')} /></label>
-          <label className="adm-campo"><span>Imóveis de interesse (códigos)</span><input placeholder="AC-0019, AC-0004" value={f.interesseTxt} onChange={set('interesseTxt')} /></label>
-        </div>
-        <label className="adm-campo"><span>Perfil da família</span><input value={f.perfil || ''} onChange={set('perfil')} /></label></>}
-        <label className="adm-campo"><span>Suas anotações</span><textarea rows={4} value={f.notas || ''} onChange={set('notas')} /></label>
-      </div>
-
-      {!novo && (
-        <div className="adm-bloco">
-          <div className="adm-cabeca"><h2>Visitas</h2><button className="adm-btn" onClick={() => setNovaVisita(true)}>+ Agendar visita</button></div>
-          {!visitas.length && <p className="adm-sub">Nenhuma visita ainda.</p>}
-          {visitas.map((v) => {
-            const [rot, cls] = STATUS_VISITA[v.status] || [v.status, ''];
-            return <p key={v.id} className="adm-visita-mini"><span>{dataHora(v.inicio)} · {v.imovel_codigo || 'imóvel a definir'}</span><span className={`adm-status ${cls}`}>{rot}</span></p>;
-          })}
-          {novaVisita && <NovaVisita leadInicial={lead} aoFechar={(m) => { setNovaVisita(false); if (m) { carregarVisitas(); setMudou(true); } }} />}
-        </div>
-      )}
-
-      {!novo && <Tarefas negocioId={lead.id} contatoId={lead.contato_id} titulo="Tarefas deste negócio" />}
-      {!novo && <LinhaDoTempo contatoId={lead.contato_id} negocioIds={[lead.id]} />}
 
       <div className="adm-barra">
         <div className="adm-acoes">
