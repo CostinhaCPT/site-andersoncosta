@@ -569,16 +569,16 @@
 
 /* Central do WhatsApp do Anderson (Meu número) */
 .wn { display: flex; flex-direction: column; gap: 14px; }
-.wn-topo { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: stretch; }
+.wn-topo { display: grid; grid-template-columns: 1fr minmax(320px, 400px); gap: 12px; align-items: stretch; }
 .wn-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .wn-kpis > div { background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .wn-kpis b { font-size: 1.5rem; line-height: 1.1; }
 .wn-kpis small { color: var(--texto-2); font-size: .78rem; }
 .wn-kpis .wn-quente { background: #fff6e5; border-color: #f2c66d; }
-.wn-modo { display: flex; align-items: center; gap: 12px; background: var(--preto); color: #fff; border-radius: 12px; padding: 12px 14px; max-width: 420px; }
+.wn-modo { display: flex; align-items: center; gap: 12px; background: var(--preto); color: #fff; border-radius: 12px; padding: 12px 14px; }
 .wn-modo > div { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .wn-modo small { color: rgba(255,255,255,.72); font-size: .78rem; }
-.wn-modo select { background: #fff; color: var(--preto); border: 0; border-radius: 8px; padding: 8px 10px; font: 600 .82rem var(--corpo); min-height: 38px; }
+.wn-modo select { flex: none; width: auto; max-width: 130px; background: #fff; color: var(--preto); border: 0; border-radius: 8px; padding: 8px 10px; font: 600 .82rem var(--corpo); min-height: 38px; }
 .wn-ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #999; }
 .wn-ponto.m-observar { background: #f2c66d; }
 .wn-ponto.m-atender { background: #3ecf6e; box-shadow: 0 0 0 4px rgba(62,207,110,.25); }
