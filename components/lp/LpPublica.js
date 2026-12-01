@@ -20,7 +20,9 @@ export default function LpPublica() {
 
   useEffect(() => {
     const p = new URLSearchParams(location.search);
-    slug.current = (p.get('c') || location.pathname.split('/')[2] || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    let guardado = '';
+    try { guardado = sessionStorage.getItem('ac_lp_slug') || ''; } catch (e) {}
+    slug.current = (p.get('p') || p.get('c') || location.pathname.split('/')[2] || guardado || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
     if (!slug.current) { setLp(null); return; }
     fetch(`${SITE.supabaseUrl}/rest/v1/rpc/lp_publica`, {
       method: 'POST',
@@ -28,6 +30,9 @@ export default function LpPublica() {
       body: JSON.stringify({ p_slug: slug.current }),
     }).then((r) => r.json()).then((d) => {
       if (!d || !d.id) { setLp(null); return; }
+      slug.current = d.slug;
+      // Endereço compartilhável sem nome: /lp/?p=<id>, mantendo UTMs
+      try { const q = new URLSearchParams(location.search); q.delete('c'); q.set('p', d.id); history.replaceState(null, '', '/lp/?' + q.toString()); } catch (e) {}
       const mapa = {};
       for (const m of d.imoveis || []) mapa[m.codigo] = { ...mapearImovel(m), rascunho: m.status === 'rascunho' };
       setImoveis(mapa);

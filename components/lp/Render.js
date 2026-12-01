@@ -246,7 +246,7 @@ function Formulario({ d, lp, previa, aoEvento }) {
     if (previa) { setEstado('ok'); return; }
     setEstado('enviando');
     const ok = await aoEvento('lead', { nome: f.nome.trim(), whatsapp: fone });
-    evento('form_lp', { lp: lp.slug }, { nome: f.nome.trim(), telefone: fone });
+    evento('form_lp', { lp: lp.id }, { nome: f.nome.trim(), telefone: fone });
     setEstado(ok === false ? 'falha' : 'ok');
   };
   return (
