@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { chamarAdmin, dataHora, fone } from '@/lib/admin/ia';
+import WhatsMeuNumero from './WhatsMeuNumero';
 
 const FAIXA = { manha: 'Manhã 10h-11h', tarde: 'Tarde 17h-18h', noite: 'Noite' };
 const STATUS_FILA = {
@@ -18,8 +19,8 @@ const motivoTxt = (m) => (m ? (MOTIVO[m] || (m.startsWith('etapa:') ? `etapa ${m
 const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString(); };
 const inicioDia = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
-export default function Whatsapp({ abrirId, aoAbrir }) {
-  const [sub, setSub] = useState('conversas');
+export default function Whatsapp({ abrirId, aoAbrir, aoAbrirNegocio }) {
+  const [sub, setSub] = useState(abrirId ? 'conversas' : 'meu');
   const [api, setApi] = useState(null);
   const [uso, setUso] = useState(null);
   useEffect(() => {
@@ -39,10 +40,11 @@ export default function Whatsapp({ abrirId, aoAbrir }) {
         </div>
       </div>
       <div className="adm-subabas">
-        {[['conversas', 'Conversas'], ['followup', 'Follow-up'], ['travas', 'Travas']].map(([k, n]) => (
+        {[['meu', 'Meu número'], ['conversas', 'Lu (site e 99610-9545)'], ['followup', 'Follow-up'], ['travas', 'Travas']].map(([k, n]) => (
           <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>
         ))}
       </div>
+      {sub === 'meu' && <WhatsMeuNumero aoAbrirNegocio={aoAbrirNegocio} />}
       {sub === 'conversas' && <Conversas api={api} abrirId={abrirId} aoAbrir={aoAbrir} />}
       {sub === 'followup' && <Followup api={api} />}
       {sub === 'travas' && <Travas />}

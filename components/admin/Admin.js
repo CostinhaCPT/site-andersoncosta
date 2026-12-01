@@ -83,7 +83,7 @@ export default function Admin() {
       {aba === 'blog' && <Artigos key={nonce} />}
       {aba === 'anuncios' && <Anuncios key={nonce} />}
       {aba === 'relatorios' && <Relatorios key={nonce} />}
-      {aba === 'whats' && <Whatsapp key={nonce} abrirId={abrirConversa} aoAbrir={() => setAbrirConversa(null)} />}
+      {aba === 'whats' && <Whatsapp key={nonce} abrirId={abrirConversa} aoAbrir={() => setAbrirConversa(null)} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'config' && <Configuracoes key={nonce} />}
       </main>
     </div>
