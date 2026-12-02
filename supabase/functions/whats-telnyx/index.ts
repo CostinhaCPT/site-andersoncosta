@@ -107,6 +107,8 @@ async function recebida(p: any) {
 }
 
 async function eco(p: any) {
+  // Só conta o que o Anderson enviou pelo app; envios da Lu pela API não tiram a Lu da conversa
+  if (p.origin && p.origin !== "whatsapp_business_app") return;
   const body = p.body ?? {};
   const telefone = digitos(typeof p.to === "string" ? p.to : p.to?.[0]?.phone_number ?? body.to);
   if (!telefone) return;
@@ -117,7 +119,8 @@ async function eco(p: any) {
     const { data } = await sb.from("wa_contatos").insert({ telefone, status: "conhecido", motivo: "você iniciou a conversa", ultima_resposta_anderson: agora }).select("*").single();
     c = data;
   } else {
-    await sb.from("wa_contatos").update({ ultima_resposta_anderson: agora, nao_lidas: 0, atualizado_em: agora }).eq("telefone", telefone);
+    // Ele respondeu: a Lu sai desta conversa (ele pode religar a chave na Central)
+    await sb.from("wa_contatos").update({ ultima_resposta_anderson: agora, nao_lidas: 0, lu_pode: false, atualizado_em: agora }).eq("telefone", telefone);
   }
   const conv = await conversaDe(c, telefone);
   await sb.from("mensagens").insert({ conversa_id: conv, papel: "anderson", conteudo: textoDe(body), meta: { telnyx: p.id ?? null, wamid: body.foreign_id ?? body.id ?? null, origem: p.origin ?? null } });

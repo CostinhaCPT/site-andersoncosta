@@ -16,7 +16,7 @@ const FILTROS = [['todos', 'Todas'], ['lead', 'Leads'], ['pendente', 'Sem origem
 const MODOS = {
   desligado: 'Desligada. Nada é registrado nem respondido.',
   observar: 'Observando. A Lu registra e classifica, mas não responde ninguém.',
-  atender: 'Atendendo. A Lu faz o pré-atendimento dos leads quando você demora.',
+  atender: 'Atendendo. Se um lead espera 5 min sem resposta sua (ou fora das 8h às 20h), a Lu adianta o atendimento e sai quando você responde.',
 };
 const ORIGEM = (o) => {
   if (!o?.canal) return '';
@@ -82,7 +82,7 @@ export default function WhatsMeuNumero({ aoAbrirNegocio }) {
             <div><b>Lu neste número</b><small>{MODOS[cfg.modo]}</small></div>
             <select value={cfg.modo} onChange={(e) => mudarModo(e.target.value)} aria-label="Modo da Lu">
               <option value="observar">Observar</option>
-              <option value="atender" disabled>Atender (em breve)</option>
+              <option value="atender">Atender</option>
               <option value="desligado">Desligar</option>
             </select>
           </div>
