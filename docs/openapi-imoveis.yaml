@@ -1,0 +1,220 @@
+openapi: 3.0.3
+info:
+  title: API de imóveis · Anderson Costa Negócios Imobiliários
+  version: 1.0.0
+  description: >
+    API pública e somente leitura com os imóveis à venda publicados em andersoncostaimoveis.com.br.
+    Sem autenticação. CORS restrito às origens autorizadas. Limite de 60 requisições por minuto por IP.
+    Valores em BRL (número em reais) e áreas em m². Guia completo: API-INTEGRACAO-CREDITO-EXPRESSO.md.
+servers:
+  - url: https://ngvnlaxtstjqmsoillne.supabase.co/functions/v1/api-imoveis
+    description: Produção
+paths:
+  /v1/health:
+    get:
+      summary: Disponibilidade da API
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  versao: { type: string, example: 1.0.0 }
+  /v1/imoveis:
+    get:
+      summary: Lista paginada de imóveis disponíveis
+      parameters:
+        - { name: cidade, in: query, schema: { type: string }, description: 'Slugs separados por vírgula (até 20)', example: jaragua-do-sul }
+        - { name: bairro, in: query, schema: { type: string }, description: 'Slugs separados por vírgula (até 20)', example: vila-baependi }
+        - name: tipo
+          in: query
+          description: 'Slugs separados por vírgula: casa, casa-geminada, apartamento, cobertura, sobrado, terreno, chacara'
+          schema: { type: string }
+          example: apartamento
+        - name: condicao
+          in: query
+          description: 'Separados por vírgula: na_planta, em_construcao, novo, pronto_para_morar, usado, terreno_pronto_para_construir'
+          schema: { type: string }
+        - { name: finalidade, in: query, schema: { type: string, enum: [venda] } }
+        - { name: disponibilidade, in: query, schema: { type: string, enum: [disponivel] } }
+        - { name: preco_min, in: query, schema: { type: integer, minimum: 0 }, description: Reais }
+        - { name: preco_max, in: query, schema: { type: integer, minimum: 0 }, description: Reais }
+        - { name: dormitorios_min, in: query, schema: { type: integer, minimum: 0, maximum: 20 } }
+        - { name: vagas_min, in: query, schema: { type: integer, minimum: 0, maximum: 20 } }
+        - { name: area_min, in: query, schema: { type: integer, minimum: 0 }, description: m² privativos }
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: 'Busca no título, bairro e código' }
+        - { name: ordenar, in: query, schema: { type: string, enum: [preco_asc, preco_desc, atualizado_desc, atualizado_asc], default: preco_asc } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: por_pagina, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Lista
+          headers:
+            X-Total-Count: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dados: { type: array, items: { $ref: '#/components/schemas/ImovelResumo' } }
+                  paginacao: { $ref: '#/components/schemas/Paginacao' }
+                  aviso: { type: string }
+        '400': { $ref: '#/components/responses/Erro' }
+        '429': { $ref: '#/components/responses/Limite' }
+  /v1/imoveis/{chave}:
+    get:
+      summary: Ficha completa por código (DM-330) ou slug
+      parameters:
+        - { name: chave, in: path, required: true, schema: { type: string }, example: DM-330 }
+      responses:
+        '200':
+          description: Imóvel
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dados: { $ref: '#/components/schemas/ImovelCompleto' }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '429': { $ref: '#/components/responses/Limite' }
+  /v1/imoveis/resolve:
+    get:
+      summary: Identifica o imóvel pelo link público do anúncio
+      description: Aceita só https://andersoncostaimoveis.com.br/imovel/{slug}/. Nenhuma requisição é feita para a URL recebida.
+      parameters:
+        - { name: url, in: query, required: true, schema: { type: string, maxLength: 500 } }
+      responses:
+        '200':
+          description: Imóvel
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dados: { $ref: '#/components/schemas/ImovelCompleto' }
+        '400': { $ref: '#/components/responses/Erro' }
+        '404': { $ref: '#/components/responses/Erro' }
+        '422': { $ref: '#/components/responses/Erro' }
+  /v1/imoveis/filtros:
+    get:
+      summary: Valores disponíveis para os filtros
+      responses:
+        '200':
+          description: Filtros
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dados:
+                    type: object
+                    properties:
+                      cidades: { type: array, items: { type: object, properties: { slug: { type: string }, nome: { type: string }, estado: { type: string, nullable: true }, total: { type: integer } } } }
+                      bairros: { type: array, items: { type: object, properties: { slug: { type: string }, nome: { type: string }, cidade_slug: { type: string }, total: { type: integer } } } }
+                      tipos: { type: array, items: { type: object, properties: { slug: { type: string }, nome: { type: string }, total: { type: integer } } } }
+                      condicoes: { type: array, items: { type: object, properties: { slug: { type: string }, total: { type: integer } } } }
+                      finalidades: { type: array, items: { type: object, properties: { slug: { type: string }, total: { type: integer } } } }
+                      preco: { type: object, properties: { moeda: { type: string }, minimo: { type: number, nullable: true }, maximo: { type: number, nullable: true } } }
+                      ordenacoes: { type: array, items: { type: string } }
+                      total_imoveis: { type: integer }
+components:
+  responses:
+    Erro:
+      description: Erro
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    Limite:
+      description: Limite de requisições excedido
+      headers:
+        Retry-After: { schema: { type: integer }, description: Segundos }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+  schemas:
+    Erro:
+      type: object
+      properties:
+        erro:
+          type: object
+          properties:
+            codigo: { type: string, enum: [parametro_invalido, nao_encontrado, rota_inexistente, metodo_nao_permitido, dominio_nao_permitido, url_nao_e_imovel, limite_excedido, erro_interno] }
+            mensagem: { type: string }
+    Paginacao:
+      type: object
+      properties:
+        pagina: { type: integer }
+        por_pagina: { type: integer }
+        total: { type: integer }
+        total_paginas: { type: integer }
+    Imagem:
+      type: object
+      properties:
+        ordem: { type: integer }
+        url: { type: string, format: uri, description: 'HTTPS, até 1280 px, recomendada para PDF' }
+        url_leve: { type: string, format: uri, description: 'Versão menor para miniaturas' }
+        formato: { type: string, enum: [jpeg, webp] }
+    ImovelResumo:
+      type: object
+      properties:
+        id: { type: string, example: DM-330 }
+        codigo: { type: string }
+        slug: { type: string }
+        titulo: { type: string }
+        resumo: { type: string, nullable: true }
+        url: { type: string, format: uri }
+        tipo: { type: string }
+        tipo_nome: { type: string }
+        finalidade: { type: string, enum: [venda] }
+        condicao: { type: string, nullable: true, enum: [na_planta, em_construcao, novo, pronto_para_morar, usado, terreno_pronto_para_construir] }
+        situacao: { type: string, nullable: true }
+        mobiliado: { type: string, nullable: true }
+        status: { type: string, enum: [disponivel] }
+        cidade: { type: string }
+        cidade_slug: { type: string }
+        bairro: { type: string, nullable: true }
+        bairro_slug: { type: string }
+        estado: { type: string, nullable: true }
+        valores:
+          type: object
+          properties:
+            moeda: { type: string, enum: [BRL] }
+            venda: { type: number, nullable: true }
+            sob_consulta: { type: boolean }
+            locacao: { type: number, nullable: true }
+            condominio: { type: number, nullable: true }
+            iptu: { type: number, nullable: true }
+        areas:
+          type: object
+          properties:
+            unidade: { type: string, enum: [m2] }
+            privativa: { type: number, nullable: true }
+            terreno: { type: number, nullable: true }
+            total: { type: number, nullable: true }
+        dormitorios: { type: integer, nullable: true }
+        suites: { type: integer, nullable: true }
+        banheiros: { type: integer, nullable: true }
+        vagas: { type: integer, nullable: true }
+        imagem_principal: { allOf: [{ $ref: '#/components/schemas/Imagem' }], nullable: true }
+        total_imagens: { type: integer }
+        caracteristicas: { type: array, items: { type: string } }
+        condicoes_comerciais:
+          type: object
+          properties:
+            aceita_financiamento: { type: boolean, nullable: true }
+            aceita_permuta: { type: boolean, nullable: true }
+        empreendimento: { type: string, nullable: true }
+        previsao_entrega: { type: string, nullable: true }
+        atualizado_em: { type: string, format: date-time }
+    ImovelCompleto:
+      allOf:
+        - $ref: '#/components/schemas/ImovelResumo'
+        - type: object
+          properties:
+            descricao: { type: string, nullable: true }
+            imagens: { type: array, items: { $ref: '#/components/schemas/Imagem' } }
+            video: { type: string, nullable: true }

@@ -9,6 +9,9 @@ AddType application/manifest+json .webmanifest
   <FilesMatch "\.(html|txt|xml)$">
     Header set Cache-Control "public, max-age=0, must-revalidate"
   </FilesMatch>
+  # Fotos públicas dos imóveis podem ser lidas por outros apps (ex.: PDF do Crédito Expresso). Só imagens, sem cookies.
+  SetEnvIf Request_URI "^/fotos/.+\.(webp|jpe?g|png)$" FOTO_PUBLICA
+  Header set Access-Control-Allow-Origin "*" env=FOTO_PUBLICA
 </IfModule>
 
 # Endereços antigos dos imóveis (com código) apontam para os novos
