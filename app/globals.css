@@ -990,3 +990,17 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .lp-sel.on { outline: 2px solid #3b82f6; outline-offset: -2px; }
 .lp-hm-pilula, .lp-bt { white-space: nowrap; }
 @media (max-width: 520px) { .lp-hm-marca span, .lp-hm-marca { font-size: .6rem; } .lp-hm-marca { max-width: 50%; } .lp-hm-pilula { padding: 0 14px; font-size: .8rem; } }
+
+/* Chamada do simulador na home e na ficha do imóvel */
+.h-hero-ctas { display: flex; flex-direction: column; gap: 14px; }
+.h-hero-simular, .sim-cta { display: grid; gap: 2px; text-decoration: none; color: inherit; border: 1.5px solid var(--preto); border-radius: 14px; padding: 14px 18px; background: #fff; transition: background .15s, transform .15s; max-width: 34em; }
+.h-hero-simular b, .sim-cta b { font-weight: 600; font-size: 1.02rem; }
+.h-hero-simular b::after { content: ' →'; }
+.h-hero-simular span, .sim-cta span { color: var(--texto-2); font-size: .92rem; }
+.h-hero-simular:hover, .sim-cta:hover { background: var(--papel); }
+.sim-cta { margin: 0 0 16px; }
+
+/* Menu com o simulador: sem quebra de linha nos itens; espaço menor em telas médias */
+@media (min-width: 1081px) { .menu a, .menu-conversar { white-space: nowrap; } }
+@media (min-width: 1081px) and (max-width: 1360px) { .menu { gap: 18px; font-size: .86rem; } .menu-conversar { padding: 0 14px; } }
+@media (min-width: 1081px) and (max-width: 1200px) { .menu { gap: 13px; font-size: .84rem; } .topo .logo img { height: 18px; } }
