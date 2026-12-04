@@ -3,7 +3,7 @@
 // e um perfil explícito. Portado do PRO V4.6 (makeRows, scenario, powerAt, hypotheticalAt, propertyEstimate).
 // Correções em relação ao PRO estão marcadas com "CORREÇÃO" e cobertas por testes (scripts/simulador/testes).
 
-export const MOTOR_VERSAO = '1.2.0';
+export const MOTOR_VERSAO = '1.3.0';
 
 // Bancos do PRO, na mesma ordem. A taxa vem da média do BCB na configuração (mercado, indexador TR).
 // CORREÇÃO: banco sem taxa média na configuração fica de fora (o PRO usava um valor fixo sem fonte, ex.: Caixa 11,97%).
@@ -353,8 +353,11 @@ export function explicarLimite(base, c) {
  * Até o potencial e com cenário possível: "potencial". Acima do potencial (ou sem cenário fechado): "negociar",
  * nunca chamado de compatível, com o valor a complementar. Estoque curto: completa até 3 com o que cabe logo abaixo ("folga").
  * Financiamento aceito no anúncio vem antes de "a confirmar"; depois, o mais perto do potencial.
+ * Variedade (1.3.0): no máximo 2 imóveis do mesmo bairro, salvo quando faltaria para chegar a 3.
  */
-export const FAIXA_CURADORIA = { abaixo: 0.10, acima: 0.15, minimo: 3, maximo: 5, maxAcima: 2 };
+export const FAIXA_CURADORIA = { abaixo: 0.10, acima: 0.15, minimo: 3, maximo: 5, maxAcima: 2, porBairro: 2 };
+// Tipos agrupados para o filtro do resultado (casa ou apartamento)
+export const GRUPO_TIPO = { casa: 'casa', 'casa-geminada': 'casa', sobrado: 'casa', apartamento: 'apartamento', cobertura: 'apartamento' };
 export function faixaCuradoria(potencial, f = FAIXA_CURADORIA) {
   const P = Number(potencial) || 0;
   return { piso: Math.floor(P * (1 - f.abaixo)), teto: Math.floor(P * (1 + f.acima)) };
@@ -383,11 +386,22 @@ export function recomendar(cfg, resultado, imoveis, ctx = {}) {
   const naFaixa = todos.filter((o) => o.z.preco >= piso);
   const dentro = naFaixa.filter((o) => o.cabe).sort(ordem);
   const negociar = naFaixa.filter((o) => !o.cabe).sort(ordem);
-  const escolha = [...dentro.slice(0, F.maximo - Math.min(F.maxAcima, negociar.length)), ...negociar.slice(0, F.maxAcima)];
-  for (const o of [...dentro, ...negociar]) { if (escolha.length >= F.maximo) break; if (!escolha.includes(o)) escolha.push(o); }
+  // Variedade: no máximo F.porBairro imóveis do mesmo bairro, salvo quando faltaria para chegar ao mínimo
+  const escolha = [];
+  const porBairro = {};
+  const bairro = (o) => normalizar(o.p.bairro || '') || 'sem-bairro:' + (o.p.codigo || o.p.id); // sem bairro informado: não limita
+  const cabeNoBairro = (o) => (porBairro[bairro(o)] || 0) < F.porBairro;
+  const pegar = (o, extra) => { escolha.push(extra ? { ...o, ...extra } : o); porBairro[bairro(o)] = (porBairro[bairro(o)] || 0) + 1; };
+  const vagasAcima = Math.min(F.maxAcima, negociar.filter(cabeNoBairro).length);
+  for (const o of dentro) { if (escolha.length >= F.maximo - vagasAcima) break; if (cabeNoBairro(o)) pegar(o); }
+  let acima = 0;
+  for (const o of negociar) { if (acima >= F.maxAcima || escolha.length >= F.maximo) break; if (cabeNoBairro(o)) { pegar(o); acima++; } }
+  for (const o of [...dentro, ...negociar]) { if (escolha.length >= F.maximo) break; if (!escolha.includes(o) && cabeNoBairro(o)) pegar(o); }
   if (escolha.length < F.minimo) {
     const abaixo = todos.filter((o) => o.cabe && o.z.preco < piso).sort((u, v) => v.z.preco - u.z.preco);
-    for (const o of abaixo) { if (escolha.length >= F.minimo) break; escolha.push({ ...o, abaixo: true }); }
+    for (const o of abaixo) { if (escolha.length >= F.minimo) break; if (cabeNoBairro(o)) pegar(o, { abaixo: true }); }
+    for (const o of [...dentro, ...negociar]) { if (escolha.length >= F.minimo) break; if (!escolha.includes(o)) pegar(o); }
+    for (const o of abaixo) { if (escolha.length >= F.minimo) break; if (!escolha.some((x) => x.p === o.p)) pegar(o, { abaixo: true }); }
   }
   const papel = (o) => (o.abaixo ? 'folga' : o.cabe ? 'potencial' : 'negociar');
   const peso = { potencial: 0, negociar: 1, folga: 2 };
