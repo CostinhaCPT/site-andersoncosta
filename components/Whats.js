@@ -31,6 +31,8 @@ export function WhatsFixo() {
   const [chamada, setChamada] = useState(null);
   useEffect(() => {
     setChamada(null);
+    // No simulador o balão cobria os campos no celular; a página já tem o próprio convite para conversar
+    if (pathname.startsWith('/simulador-financiamento-imobiliario')) return;
     let fechou = null;
     try { fechou = Number(localStorage.getItem(K_FECHOU)) || null; } catch (e) {}
     if (fechou && Date.now() - fechou < 3 * 864e5) return;
