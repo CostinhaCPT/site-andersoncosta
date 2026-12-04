@@ -3,7 +3,7 @@
 // e um perfil explícito. Portado do PRO V4.6 (makeRows, scenario, powerAt, hypotheticalAt, propertyEstimate).
 // Correções em relação ao PRO estão marcadas com "CORREÇÃO" e cobertas por testes (scripts/simulador/testes).
 
-export const MOTOR_VERSAO = '1.1.1';
+export const MOTOR_VERSAO = '1.2.0';
 
 // Bancos do PRO, na mesma ordem. A taxa vem da média do BCB na configuração (mercado, indexador TR).
 // CORREÇÃO: banco sem taxa média na configuração fica de fora (o PRO usava um valor fixo sem fonte, ex.: Caixa 11,97%).
@@ -349,28 +349,56 @@ export function explicarLimite(base, c) {
 }
 
 /**
- * Escolhe até dois imóveis reais: um com mais folga na parcela e outro que aproveita melhor o orçamento.
- * Só entra imóvel disponível, residencial, com preço, financiamento não recusado e cenário possível
- * (com entrada desconhecida: entrada necessária dentro da hipótese de 20%). Financiamento aceito vem antes de "a confirmar".
+ * Curadoria de 3 a 5 imóveis reais na faixa de 10% abaixo a 15% acima do potencial.
+ * Até o potencial e com cenário possível: "potencial". Acima do potencial (ou sem cenário fechado): "negociar",
+ * nunca chamado de compatível, com o valor a complementar. Estoque curto: completa até 3 com o que cabe logo abaixo ("folga").
+ * Financiamento aceito no anúncio vem antes de "a confirmar"; depois, o mais perto do potencial.
  */
+export const FAIXA_CURADORIA = { abaixo: 0.10, acima: 0.15, minimo: 3, maximo: 5, maxAcima: 2 };
+export function faixaCuradoria(potencial, f = FAIXA_CURADORIA) {
+  const P = Number(potencial) || 0;
+  return { piso: Math.floor(P * (1 - f.abaixo)), teto: Math.floor(P * (1 + f.acima)) };
+}
+
 export function recomendar(cfg, resultado, imoveis, ctx = {}) {
   const c = resultado._perfil;
-  const ok = [];
+  const P = Number(resultado.potencial) || 0;
+  if (!(P > 0)) return [];
+  const F = { ...FAIXA_CURADORIA, ...(ctx.faixa || {}) };
+  const { piso, teto } = faixaCuradoria(P, F);
+  const vistos = new Set();
+  const todos = [];
   for (const p of imoveis || []) {
     if (p.status && p.status !== 'disponivel') continue;
     if (p.finalidade && p.finalidade !== 'venda') continue;
+    const cod = p.codigo || p.id;
+    if (vistos.has(cod)) continue;
+    vistos.add(cod);
     const z = estimarImovel(cfg, c, p, { municipio: resultado.municipio, aoVivo: ctx.aoVivo, condicoesComerciais: false });
-    if (!z.a) continue;
-    const cabe = z.x.known ? z.x.possible : z.x.required <= z.preco * c.pct + 0.01;
-    if (!cabe) continue;
-    ok.push({ p, z });
+    if (!z.a || !(z.preco > 0) || z.preco > teto) continue;
+    const cabe = z.preco <= P && (z.x.known ? z.x.possible : z.x.required <= z.preco * c.pct + 0.01);
+    todos.push({ p, z, cabe, dist: Math.abs(z.preco - P) });
   }
-  ok.sort((u, v) => Number(u.z.info.financiamentoAConfirmar) - Number(v.z.info.financiamentoAConfirmar) || u.z.x.first - v.z.x.first);
-  if (ok.length <= 1) return ok.map((o) => resumoImovel(o, 'folga'));
-  const folga = ok[0];
-  const resto = ok.filter((o) => o !== folga && o.z.info.financiamentoAConfirmar === folga.z.info.financiamentoAConfirmar);
-  const maior = (resto.length ? resto : ok.filter((o) => o !== folga)).filter((o) => o.z.preco > folga.z.preco).sort((u, v) => v.z.preco - u.z.preco)[0];
-  return maior ? [resumoImovel(folga, 'folga'), resumoImovel(maior, 'orcamento')] : [resumoImovel(folga, 'folga')];
+  const ordem = (u, v) => Number(u.z.info.financiamentoAConfirmar) - Number(v.z.info.financiamentoAConfirmar) || u.dist - v.dist;
+  const naFaixa = todos.filter((o) => o.z.preco >= piso);
+  const dentro = naFaixa.filter((o) => o.cabe).sort(ordem);
+  const negociar = naFaixa.filter((o) => !o.cabe).sort(ordem);
+  const escolha = [...dentro.slice(0, F.maximo - Math.min(F.maxAcima, negociar.length)), ...negociar.slice(0, F.maxAcima)];
+  for (const o of [...dentro, ...negociar]) { if (escolha.length >= F.maximo) break; if (!escolha.includes(o)) escolha.push(o); }
+  if (escolha.length < F.minimo) {
+    const abaixo = todos.filter((o) => o.cabe && o.z.preco < piso).sort((u, v) => v.z.preco - u.z.preco);
+    for (const o of abaixo) { if (escolha.length >= F.minimo) break; escolha.push({ ...o, abaixo: true }); }
+  }
+  const papel = (o) => (o.abaixo ? 'folga' : o.cabe ? 'potencial' : 'negociar');
+  const peso = { potencial: 0, negociar: 1, folga: 2 };
+  return escolha
+    .map((o) => {
+      const r = resumoImovel(o, papel(o));
+      if (r.papel === 'negociar') r.complemento = r.complemento ?? Math.max(0, Math.ceil(r.preco - P));
+      r.diferenca_potencial = Math.round(r.preco - P);
+      return r;
+    })
+    .sort((u, v) => peso[u.papel] - peso[v.papel] || (u.papel === 'negociar' ? u.preco - v.preco : v.preco - u.preco));
 }
 
 export function resumoImovel({ p, z }, papel) {
