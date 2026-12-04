@@ -87,7 +87,7 @@ const Whats = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden=
 
 export default function Simulador() {
   const [etapa, setEtapa] = useState(0);
-  const [f, setF] = useState({ renda: '', nome: '', cidade: '', outraNome: '', outraUf: 'SC', entrada: '', entradaModo: '', temImovel: '', telefone: '', email: '', site: '' });
+  const [f, setF] = useState({ renda: '', nome: '', cidade: '', outraNome: '', outraUf: 'SC', entrada: '', entradaModo: '', temImovel: '', valorImovel: '', usoImovel: '', telefone: '', email: '', site: '' });
   const [erro, setErro] = useState('');
   const [campos, setCampos] = useState({});
   const [previa, setPrevia] = useState(null);
@@ -217,6 +217,7 @@ export default function Simulador() {
       const o = origem(); // só UTMs da campanha, sem dado pessoal
       const r = await chamar({
         acao: 'registrar', idem: idem.current, nome: f.nome.trim(), telefone: fone.number, email: f.email.trim(), renda, entrada: entradaFinal, tem_imovel: f.temImovel || null,
+        valor_imovel: f.temImovel === 'sim' ? (lerReais(f.valorImovel) || null) : null, uso_imovel: f.temImovel === 'sim' ? (f.usoImovel || null) : null,
         cidade: previa?.municipio ? { ibge: previa.municipio.ibge } : cidadeEscolhida, imovel: origemImovel?.codigo || null, site: f.site,
         origem: { utm_source: o.utm_source, utm_medium: o.utm_medium, utm_campaign: o.utm_campaign, utm_content: o.utm_content, utm_term: o.utm_term },
       });
@@ -324,8 +325,8 @@ export default function Simulador() {
     <div className={`cx cx-grade${etapa > 0 ? ' cx-em-andamento' : ''}`} ref={topo}>
       <div className="cx-intro">
         <span className="eyebrow">Simulador de compra · {SITE.creci}</span>
-        <h1 className="cx-h1">Seu próximo imóvel começa com uma possibilidade</h1>
-        <p className="cx-lead">Descubra quanto você pode investir, quanto vai de entrada e quanto fica a parcela. E veja imóveis reais que cabem no seu plano.</p>
+        <h1 className="cx-h1">Simulador de financiamento imobiliário</h1>
+        <p className="cx-lead">Seu próximo imóvel começa com uma possibilidade. Descubra quanto você pode investir, quanto vai de entrada e quanto fica a parcela, e veja imóveis reais que cabem no seu plano.</p>
         <ul className="cx-beneficios">
           <li><Check /> Gratuito, sem compromisso e sem consulta ao CPF</li>
           <li><Check /> Minha Casa, Minha Vida e financiamento dos bancos comparados</li>
@@ -408,7 +409,7 @@ export default function Simulador() {
           <form className="cx-passo" noValidate onSubmit={(e) => { e.preventDefault(); preparar(f.entradaModo); }}>
             {cabecalho(2)}
             <h2 className="cx-titulo" ref={titulo} tabIndex={-1}>{f.nome.trim()}, quanto você tem para a entrada?</h2>
-            <p className="cx-ajuda">A entrada costuma decidir o valor do imóvel tanto quanto a renda. Conte só o dinheiro disponível; FGTS, carro ou outro imóvel eu confirmo com você depois.</p>
+            <p className="cx-ajuda">A entrada costuma decidir o valor do imóvel tanto quanto a renda. Conte só o dinheiro disponível. Se tiver um imóvel para usar na compra, informe logo abaixo; FGTS e carro eu confirmo com você depois.</p>
             <fieldset className="cx-opcoes">
               <legend className="cx-sr">Situação da entrada</legend>
               <label className={f.entradaModo === 'valor' ? 'on' : ''}>
@@ -442,7 +443,20 @@ export default function Simulador() {
                 <button type="button" aria-pressed={f.temImovel === 'sim'} onClick={() => setF((x) => ({ ...x, temImovel: x.temImovel === 'sim' ? '' : 'sim' }))}>Sim, tenho</button>
                 <button type="button" aria-pressed={f.temImovel === 'nao'} onClick={() => setF((x) => ({ ...x, temImovel: x.temImovel === 'nao' ? '' : 'nao' }))}>Não tenho</button>
               </div>
-              {f.temImovel === 'sim' && <p className="cx-dica">Ótimo. O valor dele não entra nesta conta; eu avalio com você e ele pode virar parte da entrada ou da negociação.</p>}
+              {f.temImovel === 'sim' && (
+                <div className="cx-imovel-troca">
+                  <label className="cx-label" htmlFor="cx-valor-imovel">Quanto ele vale, mais ou menos? <span className="cx-opcional">(opcional)</span></label>
+                  <div className="cx-moeda">
+                    <span aria-hidden="true">R$</span>
+                    <input id="cx-valor-imovel" inputMode="decimal" autoComplete="off" placeholder="0" value={f.valorImovel} onChange={setReais('valorImovel')} />
+                  </div>
+                  <p className="cx-label cx-label-menor" id="cx-uso-rotulo">Como você pensa em usar?</p>
+                  <div className="cx-chips cx-chips-uso" role="group" aria-labelledby="cx-uso-rotulo">
+                    {[['vender', 'Vender antes'], ['permuta', 'Dar na negociação'], ['nao_sei', 'Ainda não sei']].map(([k, t]) => <button type="button" key={k} aria-pressed={f.usoImovel === k} onClick={() => setF((x) => ({ ...x, usoImovel: x.usoImovel === k ? '' : k }))}>{t}</button>)}
+                  </div>
+                  <p className="cx-dica">Mostro à parte até onde você chega com ele. Não entra no valor principal porque depende de vender antes ou de o vendedor aceitar o imóvel na negociação.</p>
+                </div>
+              )}
             </fieldset>
             {msgErro}
             <button className="cx-btn" type="submit" disabled={ocupado}>Ver minhas possibilidades</button>
@@ -537,10 +551,14 @@ function SaidaPopup({ v, etapa, res, consent, fechar, continuar, falarComigo, av
   return (
     <div className="cx-saida-fundo" onClick={(e) => { if (e.target === e.currentTarget) fechar('fora'); }}>
       <div className="cx-saida" role="dialog" aria-modal="true" aria-labelledby="cx-saida-t" aria-describedby="cx-saida-d">
-        <button type="button" className="cx-saida-x" aria-label="Fechar" onClick={() => fechar('fechado')}><Xis /></button>
-        <h2 id="cx-saida-t">{titulo}</h2>
-        <p id="cx-saida-d">{texto}</p>
-        <div className="cx-saida-acoes">{acoes}{agoraNao}</div>
+        <div className="cx-saida-foto" aria-hidden="true"><img src="/img/anderson-escritorio.webp" alt="" width="1067" height="1600" decoding="async" /></div>
+        <div className="cx-saida-corpo">
+          <button type="button" className="cx-saida-x" aria-label="Fechar" onClick={() => fechar('fechado')}><Xis /></button>
+          <p className="cx-saida-quem"><b>Anderson Costa</b><span>Corretor de imóveis · {SITE.creci}</span></p>
+          <h2 id="cx-saida-t">{titulo}</h2>
+          <p id="cx-saida-d">{texto}</p>
+          <div className="cx-saida-acoes">{acoes}{agoraNao}</div>
+        </div>
       </div>
     </div>
   );
@@ -629,7 +647,9 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
   const estadoTxt = (e) => (e === 'salvando' ? 'Salvando…' : e === 'salvo' ? 'Escolha salva.' : e === 'erro' ? 'Não consegui salvar. Toque de novo para tentar.' : '');
   const m = res.modalidade;
   const [tipo, setTipo] = useState('todos');
-  const lista = tipo !== 'todos' && res.imoveis_por_tipo?.[tipo] ? res.imoveis_por_tipo[tipo] : res.imoveis;
+  const [comImovel, setComImovel] = useState(false);
+  const ci = res.com_imovel;
+  const lista = comImovel && ci?.imoveis?.length ? ci.imoveis : tipo !== 'todos' && res.imoveis_por_tipo?.[tipo] ? res.imoveis_por_tipo[tipo] : res.imoveis;
   return (
     <div className="cx-resultado">
       <div className="cx-res-topo">
@@ -664,6 +684,20 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
         <Limite res={res} />
       </div>
 
+      {ci && (
+        <section className="cx-com-imovel">
+          <div>
+            <span className="eyebrow">Com o seu imóvel na conta</span>
+            <strong>Até {brl(ci.potencial)}</strong>
+            <p>{ci.dinheiro ? `${brl(ci.dinheiro)} em dinheiro + ` : ''}{brl(ci.valor)} do seu imóvel + {brl(ci.financiamento)} de financiamento, com parcela estimada de {brl(ci.parcela)}.</p>
+          </div>
+          <p className="cx-nota">{ci.uso === 'vender'
+            ? 'Vendendo antes, o valor vira entrada e a compra fica mais simples. Posso te ajudar com a avaliação e a venda.'
+            : 'Na negociação (permuta), depende de o vendedor aceitar o imóvel e da avaliação. Funciona melhor como parte do pagamento, somada ao dinheiro, do que como quase todo o valor.'}
+            {ci.limitante === 'renda' ? ' A partir daqui, quem limita é a parcela que cabe na renda: mais imóvel na troca não aumenta o financiamento.' : ''}</p>
+        </section>
+      )}
+
       {res.potencial_imovel_novo && <p className="cx-nota">Em imóvel novo, as regras permitem chegar a cerca de {brl(res.potencial_imovel_novo)}. Mostrei o valor menor porque ainda não sabemos se o imóvel será novo ou usado.</p>}
       {res.acima_sfh && <p className="cx-nota">Acima do limite do Sistema Financeiro da Habitação, as condições são negociadas banco a banco. Também atendo compras à vista e permutas.</p>}
       <details className="cx-premissas"><summary>Como calculei</summary><ul>{res.premissas.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -674,7 +708,13 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
         <section className="cx-secao">
           <h2>Imóveis que separei para você</h2>
           <p className="cx-sub">Do catálogo, os que ficam entre 10% abaixo e 15% acima do seu potencial. Os que passam do potencial são ótimos para negociar.</p>
-          {res.imoveis_por_tipo && (
+          {ci?.imoveis?.length > 0 && (
+            <div className="cx-chips cx-chips-tipo" role="group" aria-label="Considerar o seu imóvel">
+              <button type="button" aria-pressed={!comImovel} onClick={() => setComImovel(false)}>Só com o dinheiro</button>
+              <button type="button" aria-pressed={comImovel} onClick={() => { setComImovel(true); evento('simulator_filter', { tipo: 'com_imovel' }); }}>Com o meu imóvel</button>
+            </div>
+          )}
+          {!comImovel && res.imoveis_por_tipo && (
             <div className="cx-chips cx-chips-tipo" role="group" aria-label="Tipo de imóvel">
               {[['todos', 'Todos'], ['casa', 'Casas'], ['apartamento', 'Apartamentos']].map(([k, t]) => <button type="button" key={k} aria-pressed={tipo === k} onClick={() => { setTipo(k); evento('simulator_filter', { tipo: k }); }}>{t}</button>)}
             </div>
