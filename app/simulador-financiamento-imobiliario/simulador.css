@@ -193,3 +193,44 @@
 .cx-saida-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; background: none; color: var(--texto-2); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .cx-saida-x:hover { background: var(--papel); }
 @media (min-width: 720px) { .cx-saida-fundo { align-items: center; padding: 24px; } .cx-saida { border-radius: 20px; padding: 32px 30px 26px; } }
+
+/* Pop-up de saída com foto (v2): foto no topo no celular, coluna lateral no computador */
+.cx-saida { padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); max-width: 720px; }
+.cx-saida-foto { height: 132px; overflow: hidden; background: var(--papel); }
+.cx-saida-foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 33%; display: block; }
+.cx-saida-corpo { position: relative; padding: 22px 22px 18px; }
+.cx-saida-quem { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 0 40px 10px 0 !important; font-size: .85rem; }
+.cx-saida-quem b { color: var(--texto); font-weight: 600; }
+.cx-saida-quem span { color: var(--texto-2); }
+.cx-saida h2 { font-size: 1.4rem; letter-spacing: -.01em; }
+.cx-saida-x { background: rgba(255,255,255,.9); }
+@media (min-width: 720px) {
+  .cx-saida { grid-template-columns: 36% minmax(0, 1fr); }
+  .cx-saida-foto { height: auto; min-height: 100%; }
+  .cx-saida-foto img { object-position: 50% 40%; }
+  .cx-saida-corpo { padding: 34px 32px 26px; }
+  .cx-saida h2 { font-size: 1.6rem; }
+}
+
+/* Imóvel para a compra: valor e forma de uso */
+.cx-imovel-troca { margin-top: 14px; padding: 16px; border: 1px solid var(--linha); border-radius: 12px; background: var(--papel); }
+.cx-imovel-troca .cx-moeda { background: #fff; }
+.cx-label-menor { font-size: .95rem; margin: 14px 0 0; }
+.cx-chips-uso { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+
+/* Cenário com o imóvel na conta */
+.cx-com-imovel { margin: 20px 0 0; padding: 22px 24px; border: 1.5px solid var(--preto); border-radius: var(--cx-raio); background: #fff; display: grid; gap: 10px; }
+.cx-com-imovel strong { display: block; font-size: clamp(1.6rem, 3.2vw, 2.2rem); line-height: 1.15; margin: 4px 0 6px; }
+.cx-com-imovel p { margin: 0; }
+@media (min-width: 900px) { .cx-com-imovel { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: center; } }
+
+/* Tabelas de referência (SEO e respostas de IA): renda x valor do imóvel */
+.cx-sec-tabelas h2 { max-width: 22em; }
+.cx-h2-segunda { margin-top: 40px; }
+.cx-tabela-lead { color: var(--texto-2); max-width: 44em; margin: 0 0 16px; }
+.cx-tabela-rolagem { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--linha); border-radius: 12px; background: #fff; }
+.cx-tabela { width: 100%; border-collapse: collapse; font-size: .98rem; min-width: 560px; }
+.cx-tabela th, .cx-tabela td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.cx-tabela thead th { font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); font-weight: 600; background: var(--papel); }
+.cx-tabela tbody th { font-weight: 600; }
+.cx-tabela tbody tr:last-child th, .cx-tabela tbody tr:last-child td { border-bottom: 0; }
