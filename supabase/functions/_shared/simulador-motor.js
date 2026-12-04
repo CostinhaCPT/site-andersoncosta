@@ -3,7 +3,7 @@
 // e um perfil explícito. Portado do PRO V4.6 (makeRows, scenario, powerAt, hypotheticalAt, propertyEstimate).
 // Correções em relação ao PRO estão marcadas com "CORREÇÃO" e cobertas por testes (scripts/simulador/testes).
 
-export const MOTOR_VERSAO = '1.0.0';
+export const MOTOR_VERSAO = '1.1.1';
 
 // Bancos do PRO, na mesma ordem. A taxa vem da média do BCB na configuração (mercado, indexador TR).
 // CORREÇÃO: banco sem taxa média na configuração fica de fora (o PRO usava um valor fixo sem fonte, ex.: Caixa 11,97%).
@@ -295,6 +295,7 @@ export function simularPublico(cfg, entrada, municipio, ctx = {}) {
   premissas.push('Parcela limitada a 30% da renda, com reserva de R$ 150 por mês para seguros e tarifas');
   premissas.push(c.entradaConhecida ? (c.cash > 0 ? 'Entrada declarada por você' : 'Sem entrada disponível no momento') : 'Entrada de 20% como hipótese de planejamento');
   premissas.push('Idade, FGTS, subsídio, custos da compra, TR, seguros e aprovação do banco precisam ser confirmados');
+  const limite = explicarLimite(base, c);
   return {
     motor_versao: MOTOR_VERSAO,
     config_versao: cfg?.versao_config || null,
@@ -307,11 +308,43 @@ export function simularPublico(cfg, entrada, municipio, ctx = {}) {
     condicao_base: base.cond,
     modalidade: linha ? { nome: linha.name, programa: linha.program, sistema: linha.s, taxa_aa: linha.rate, nominal: linha.nom, prazo_meses: linha.n, cota: linha.q, credito_pela_renda: Math.floor(linha.credit) } : null,
     financiamento: ex ? Math.floor(ex.f) : 0,
-    entrada: ex ? Math.ceil(ex.e) : 0,
+    entrada: ex ? Math.max(0, Math.floor(base.valor || 0) - Math.floor(ex.f)) : 0, // potencial menos financiamento, sem resíduo de arredondamento
     parcela: ex ? Math.ceil(ex.pay) : 0,
     acima_sfh: (base.valor || 0) >= (cfg?.sfh?.teto_avaliacao?.valor ?? 2250000) - 1 || (c.cash > (cfg?.sfh?.teto_avaliacao?.valor ?? 2250000)),
     premissas,
+    limite,
     _perfil: c,
+  };
+}
+
+/**
+ * O que limita a compra (explicação para a pessoa, versão 1.1.0):
+ * - "entrada": com a entrada declarada, o banco não financia o suficiente para usar toda a renda (cota máxima, ex.: 80%);
+ * - "renda": a parcela que cabe em 30% da renda limita o financiamento;
+ * - "teto": o teto do programa (ex.: MCMV) limita o valor do imóvel.
+ * potencial_pela_renda: imóvel máximo se a entrada não limitasse (melhor modalidade); entrada_para_potencial_renda: entrada para chegar nele.
+ */
+export function explicarLimite(base, c) {
+  const rows = base?.rows || [];
+  const linha = base?.best;
+  if (!rows.length || !linha) return null;
+  const porRenda = rows.map((a) => ({ a, P: Math.min(a.cap, a.credit / a.q) })).sort((x, y) => y.P - x.P || x.P * (1 - x.a.q) - y.P * (1 - y.a.q))[0];
+  const v = base.valor || 0;
+  let limitante = 'renda';
+  if (v >= linha.cap - 1) limitante = 'teto';
+  else if (c.entradaConhecida && c.cash / Math.max(1e-12, 1 - linha.q) < linha.credit + c.cash - 1) limitante = 'entrada';
+  const qMax = Math.max(...rows.map((a) => a.q));
+  return {
+    limitante,
+    potencial_pela_renda: Math.floor(porRenda.P),
+    entrada_para_potencial_renda: Math.ceil(porRenda.P * (1 - porRenda.a.q)),
+    modalidade_pela_renda: porRenda.a.name,
+    cota_pela_renda: porRenda.a.q,
+    potencial_pela_entrada: c.entradaConhecida ? Math.floor(c.cash / Math.max(1e-12, 1 - qMax)) : null,
+    cota_maxima: qMax,
+    parcela_maxima: Math.max(0, Math.floor(c.r * c.ratio - c.debt - c.ins)),
+    programa: linha.program,
+    teto: Number.isFinite(linha.cap) ? linha.cap : null,
   };
 }
 
@@ -344,7 +377,7 @@ export function resumoImovel({ p, z }, papel) {
   return {
     papel, codigo: p.codigo || p.id, titulo: p.titulo || '', bairro: p.bairro || '', cidade: p.cidade || '', tipo: p.tipo_nome || p.tipo || '',
     url: p.url || '', foto: p.imagem_principal?.url_leve || p.imagem_principal?.url || '', preco: z.preco,
-    entrada: Math.ceil(z.x.required), parcela: Math.ceil(z.x.first), financiamento: Math.floor(z.x.f), complemento: z.x.gap == null ? null : Math.ceil(z.x.gap),
+    entrada: Math.max(0, Math.round(z.preco - Math.floor(z.x.f) - (z.x.subsidy || 0))), parcela: Math.ceil(z.x.first), financiamento: Math.floor(z.x.f), complemento: z.x.gap == null ? null : Math.ceil(z.x.gap),
     modalidade: z.a.name, sistema: z.a.s, status: z.status, financiamento_a_confirmar: z.info.financiamentoAConfirmar, condicao: z.info.cond,
   };
 }
