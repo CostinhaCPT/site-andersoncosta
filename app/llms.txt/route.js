@@ -27,6 +27,7 @@ export function GET() {
     `- [Corretor de imóveis em Jaraguá do Sul](${d}/corretor-de-imoveis-jaragua-do-sul/): quem é o Anderson, como trabalha com quem compra e quem vende, preço do m² por bairro e perguntas frequentes.`,
     `- [Investir em imóveis no litoral de SC](${d}/investir-em-imoveis-no-litoral-sc/): assessoria para comprar em Itapema e Porto Belo, para compradores de todo o Brasil e do exterior, com conferência da obra e da documentação da incorporação.`,
     `- [Curadoria gratuita](${d}/curadoria/): a família conta o que precisa e recebe os 3 imóveis certos.`,
+    `- [Simulador de financiamento imobiliário](${d}/simulador-financiamento-imobiliario/): calcula o potencial de compra, a entrada e a parcela pelo Minha Casa, Minha Vida e pelos bancos (taxas médias do Banco Central, parcela de até 30% da renda), sem consulta ao CPF, e mostra de 3 a 5 imóveis reais do catálogo entre 10% abaixo e 15% acima do potencial. Traz tabelas de renda mínima por valor de imóvel em Jaraguá do Sul.`,
     `- [Método Compra Segura](${d}/metodo-compra-segura/): como funciona a curadoria, a análise de compra e a visita acompanhada.`,
     `- [Quanto vale meu imóvel](${d}/anuncie-seu-imovel/): para proprietários que querem vender.`,
     `- [Sobre Anderson Costa](${d}/sobre/)`,

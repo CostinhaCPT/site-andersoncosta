@@ -196,6 +196,21 @@ async function registrar(req: Request, body: any, o: string | null) {
   }
   const filtroTipo = porTipo.casa?.length && porTipo.apartamento?.length ? porTipo : null;
   const temImovel = body.tem_imovel === "sim" ? true : body.tem_imovel === "nao" ? false : null;
+  // Imóvel para a compra (vender antes ou permuta): cenário à parte, nunca no potencial principal,
+  // porque depende de vender antes ou de o vendedor aceitar o imóvel e da avaliação
+  const valorImovel = temImovel ? Math.max(0, Math.min(1e8, Math.round(Number(body.valor_imovel) || 0))) : 0;
+  const usoImovel = ["vender", "permuta", "nao_sei"].includes(body.uso_imovel) ? String(body.uso_imovel) : null;
+  let comImovel: any = null;
+  if (valorImovel > 0) {
+    const r2 = M.simularPublico(cfg, { renda, entrada: (entrada ?? 0) + valorImovel }, mun, { aoVivo: true });
+    if (r2.potencial > r.potencial) {
+      const busca2 = await imoveisAte(r2.municipio, M.faixaCuradoria(r2.potencial).teto).catch(() => ({ lista: [] as any[] }));
+      comImovel = {
+        valor: valorImovel, uso: usoImovel, potencial: r2.potencial, parcela: r2.parcela, financiamento: r2.financiamento,
+        dinheiro: entrada ?? 0, limitante: r2.limite?.limitante ?? null, imoveis: M.recomendar(cfg, r2, busca2.lista, { aoVivo: true }),
+      };
+    }
+  }
   const codOrigem = String(body.imovel ?? "").toUpperCase().slice(0, 12);
   const origemImovel = codOrigem ? await imovelPorCodigo(codOrigem).catch(() => null) : null;
   const cenarioOrigem = origemImovel ? M.cenarioDoImovel(cfg, r, origemImovel, { aoVivo: true }) : null;
@@ -204,6 +219,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     cidade_informada: mun ? `${mun.nome}/${mun.uf}` : String(body.cidade?.nome ?? "").slice(0, 80) || null,
     imoveis: sugeridos,
     imoveis_por_tipo: filtroTipo,
+    com_imovel: comImovel,
     imovel_origem: cenarioOrigem,
     catalogo: { consultados: busca.consultados, total_na_faixa: busca.total, indisponivel: !!(busca as any).falhou },
   };
@@ -215,7 +231,7 @@ async function registrar(req: Request, body: any, o: string | null) {
   const aberto = (leads ?? []).find((l) => (l.funil ?? "compra") === "compra" && !["venda", "perdido"].includes(l.etapa)) ?? null;
   const agora = new Date().toISOString();
   const cidadeTxt = mun?.nome ?? null;
-  const marca = { ultima: agora, potencial: r.potencial, cidade: cidadeTxt, total: ((aberto?.campos as any)?.simulador?.total ?? 0) + 1, retorno: !!aberto, ...(temImovel !== null ? { tem_imovel: temImovel } : {}) };
+  const marca = { ultima: agora, potencial: r.potencial, cidade: cidadeTxt, total: ((aberto?.campos as any)?.simulador?.total ?? 0) + 1, retorno: !!aberto, ...(temImovel !== null ? { tem_imovel: temImovel } : {}), ...(valorImovel ? { valor_imovel: valorImovel, uso_imovel: usoImovel } : {}) };
   let leadId: string, contatoId: string | null;
   if (aberto) {
     const upd: Record<string, unknown> = { ultima_atividade: agora, atualizado_em: agora, campos: { ...(aberto.campos ?? {}), simulador: marca } };
@@ -243,7 +259,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     chave_hash: await sha(chave), idem, lead_id: leadId, contato_id: contatoId, lead_existia: !!aberto,
     primeiro_nome: nome, telefone_e164: fone, email: mail || null, renda, entrada,
     municipio_ibge: mun?.ibge ?? null, municipio_nome: mun?.nome ?? null, uf: mun?.uf ?? null, imovel_origem: origemImovel ? codOrigem : null,
-    resultado, imoveis_sugeridos: [...new Set([...sugeridos, ...(filtroTipo?.casa ?? []), ...(filtroTipo?.apartamento ?? [])].map((x: any) => x.codigo))], origem: origemPermitida(body.origem),
+    resultado, imoveis_sugeridos: [...new Set([...sugeridos, ...(filtroTipo?.casa ?? []), ...(filtroTipo?.apartamento ?? []), ...(comImovel?.imoveis ?? [])].map((x: any) => x.codigo))], origem: origemPermitida(body.origem),
     motor_versao: M.MOTOR_VERSAO, config_versao: cfg.versao_config,
   }).select("id").single();
   if (eSim) {
@@ -255,7 +271,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     r.potencial > 0 ? `Potencial estimado ${brl(r.potencial)}` : "Sem cenário financiado com os dados informados",
     r.parcela ? `parcela ${brl(r.parcela)}` : null,
     entrada === null ? "entrada não definida" : entrada === 0 ? "sem entrada disponível" : `entrada declarada ${brl(entrada)}`,
-    `renda ${brl(renda)}`, cidadeTxt, temImovel ? "tem imóvel para dar na compra" : null, origemImovel ? `veio do imóvel ${codOrigem}` : null,
+    `renda ${brl(renda)}`, cidadeTxt, temImovel ? (valorImovel ? `tem imóvel de ${brl(valorImovel)} para a compra${usoImovel === "permuta" ? " (quer dar na negociação)" : usoImovel === "vender" ? " (vai vender antes)" : ""}${comImovel ? `, com ele chega a ${brl(comImovel.potencial)}` : ""}` : "tem imóvel para dar na compra") : null, origemImovel ? `veio do imóvel ${codOrigem}` : null,
   ].filter(Boolean).join(" · ");
   await sb.from("atividades").insert({
     contato_id: contatoId, negocio_id: leadId, tipo: "simulacao", quando: agora,

@@ -1,5 +1,5 @@
 // Capturas de cada etapa do simulador (build estático em out/), para revisão visual.
-// Uso: node scripts/simulador/capturas.mjs <pasta> <largura> <renda> <entrada|zero|indefinida> [imovel]
+// Uso: node scripts/simulador/capturas.mjs <pasta> <largura> <renda> <entrada|zero|indefinida> [imovel] [valor do imóvel na troca]
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -18,12 +18,21 @@ async function mockRegistro(body) {
   const porTipo = {};
   for (const g of ['casa', 'apartamento']) { const l = lista.filter((p) => M.GRUPO_TIPO[p.tipo] === g); if (l.length) porTipo[g] = M.recomendar(cfg, r, l); }
   const filtro = porTipo.casa?.length && porTipo.apartamento?.length ? porTipo : null;
+  let comImovel = null;
+  const vi = body.tem_imovel === 'sim' ? Number(body.valor_imovel) || 0 : 0;
+  if (vi > 0) {
+    const r2 = M.simularPublico(cfg, { renda: body.renda, entrada: (body.entrada ?? 0) + vi }, Array.isArray(mr) ? mr[0] : mr);
+    if (r2.potencial > r.potencial) {
+      const l2 = (await (await fetch(`${B}/api-imoveis/v1/imoveis?cidade=jaragua-do-sul&finalidade=venda&disponibilidade=disponivel&preco_max=${M.faixaCuradoria(r2.potencial).teto}&ordenar=preco_desc&por_pagina=50&pagina=1`)).json()).dados || [];
+      comImovel = { valor: vi, uso: body.uso_imovel || null, potencial: r2.potencial, parcela: r2.parcela, financiamento: r2.financiamento, dinheiro: body.entrada ?? 0, limitante: r2.limite?.limitante ?? null, imoveis: M.recomendar(cfg, r2, l2) };
+    }
+  }
   let origem = null;
   if (body.imovel) { const p = (await (await fetch(`${B}/api-imoveis/v1/imoveis/${body.imovel}`)).json()).dados; if (p) origem = M.cenarioDoImovel(cfg, r, p); }
   const { _perfil, ...pub } = r;
-  return { id: crypto.randomUUID(), chave: 'x'.repeat(32), ...pub, cidade_informada: 'Jaraguá do Sul/SC', imoveis, imoveis_por_tipo: filtro, imovel_origem: origem, catalogo: { consultados: lista.length } };
+  return { id: crypto.randomUUID(), chave: 'x'.repeat(32), ...pub, cidade_informada: 'Jaraguá do Sul/SC', imoveis, imoveis_por_tipo: filtro, com_imovel: comImovel, imovel_origem: origem, catalogo: { consultados: lista.length } };
 }
-const [OUT = '/tmp/cx', L = '390', RENDA = '15.000', ENT = '50.000', IMOVEL = ''] = process.argv.slice(2);
+const [OUT = '/tmp/cx', L = '390', RENDA = '15.000', ENT = '50.000', IMOVEL = '', TROCA = ''] = process.argv.slice(2);
 await mkdir(OUT, { recursive: true });
 const RAIZ = new URL('../../out/', import.meta.url).pathname;
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.jpg': 'image/jpeg' };
@@ -58,6 +67,7 @@ if (ENT === 'zero') await pg.getByText('Ainda não tenho entrada').click();
 else if (ENT === 'indefinida') await pg.getByText('Ainda não defini').click();
 else { await pg.getByText('Tenho um valor guardado').click(); await pg.getByLabel('Valor disponível para entrada').fill(ENT); }
 await foto('3');
+if (TROCA) { await pg.getByRole('button', { name: 'Sim, tenho' }).click(); await pg.getByLabel('Quanto ele vale, mais ou menos?').fill(TROCA); await pg.getByRole('button', { name: 'Dar na negociação' }).click(); await foto('3b', true); }
 await pg.getByRole('button', { name: 'Ver minhas possibilidades' }).click();
 await pg.locator('#cx-tel').waitFor({ timeout: 40000 });
 await pg.locator('#cx-tel').pressSequentially('47999990101');

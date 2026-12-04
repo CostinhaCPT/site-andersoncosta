@@ -53,6 +53,7 @@ export default function Analise({ i, comp }) {
       <p className="nota">Preços de anúncio dos imóveis que acompanho, calculados sobre a área {i.tipoSlug === 'apartamento' ? 'privativa' : 'construída'}. Acabamento, estado de conservação e o que fica no imóvel mudam o valor justo, e é isso que eu reviso com você na conversa.</p>
       </>}
       <h3 style={{ marginTop: temRef ? 28 : 24 }}>Simulação de financiamento</h3>
+      <a className="sim-cta" href={`/simulador-financiamento-imobiliario/?imovel=${encodeURIComponent(i.codigo)}`}><b>Será que este imóvel cabe no seu bolso?</b><span>Simule com a sua renda e a sua entrada, e veja também outras opções na sua faixa →</span></a>
       {i.aceitaFinanciamento === false && <p className="nota aviso">O anúncio deste imóvel informa que ele não aceita financiamento. A simulação abaixo serve só como referência.</p>}
       <div className="sim">
         <label>Banco<select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>{BANCOS.map((b) => <option key={b.id} value={b.id}>{b.nome} · {pct(b.taxa)}% a.a.</option>)}</select></label>

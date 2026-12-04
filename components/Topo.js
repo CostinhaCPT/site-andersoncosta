@@ -7,6 +7,7 @@ import { IconeWhats } from './Whats';
 const MENU = [
   ['/imoveis/', 'Imóveis'],
   ['/curadoria/', 'Curadoria'],
+  ['/simulador-financiamento-imobiliario/', 'Simulador'],
   ['/metodo-compra-segura/', 'Como eu trabalho'],
   ['/blog/', 'Blog'],
   ['/anuncie-seu-imovel/', 'Vender meu imóvel'],

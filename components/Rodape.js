@@ -22,6 +22,7 @@ export default function Rodape() {
             <LinkWhats href={`https://wa.me/${SITE.whatsapp}`} local="rodape">WhatsApp {SITE.telefoneVisivel}</LinkWhats>
             <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
             <Link href="/curadoria/">Curadoria gratuita</Link>
+            <Link href="/simulador-financiamento-imobiliario/">Simulador de financiamento imobiliário</Link>
             <Link href="/corretor-de-imoveis-jaragua-do-sul/">Corretor de imóveis em Jaraguá do Sul</Link>
             <Link href="/investir-em-imoveis-no-litoral-sc/">Investir no litoral de SC</Link>
             <Link href="/perguntas/">Perguntas e respostas</Link>

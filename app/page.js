@@ -42,7 +42,10 @@ export default function Home() {
             <h1>Os 3 imóveis certos para a sua família. E eu na visita, do seu lado.</h1>
             <p className="lead">Antes de você sair de casa, comparo o preço com o bairro e te conto o que cada imóvel tem de bom e o que merece atenção. Na visita, estou lá.</p>
             <BuscaHome tipos={unicos('tipoSlug', 'tipo')} bairros={unicos('bairroSlug', 'bairro')} />
-            <Link href="/curadoria/" className="link-forte">Prefere que eu procure por você? Receba sua curadoria gratuita →</Link>
+            <div className="h-hero-ctas">
+              <Link href="/simulador-financiamento-imobiliario/" className="h-hero-simular"><b>Simule seu financiamento</b><span>Descubra quanto pode investir e veja os imóveis que cabem no seu plano. Sem CPF.</span></Link>
+              <Link href="/curadoria/" className="link-forte">Prefere que eu procure por você? Receba sua curadoria gratuita →</Link>
+            </div>
           </div>
           {capa && (
             <Link href={`/imovel/${capa.slug}/`} className="h-hero-foto">

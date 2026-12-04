@@ -116,7 +116,9 @@ await fluxo(390, { modo: 'valor', entrada: '20.000', url: '/simulador-financiame
   const { ctx, page } = await nova(1280);
   await page.screenshot({ path: `${OUT}/1280-inicio.png`, fullPage: true });
   const robots = await page.locator('meta[name="robots"]').getAttribute('content');
-  ok('página fora do Google na homologação (noindex)', /noindex/.test(robots || ''), robots);
+  ok('página liberada para o Google (index, follow)', /(^|,\s*)index/.test(robots || '') && !/noindex/.test(robots || ''), robots);
+  ok('tabelas de referência renderizadas no build', (await page.locator('.cx-tabela').count()) === 2);
+  ok('dados estruturados: WebApplication, BreadcrumbList e FAQPage', await page.evaluate(() => { const t = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join(' '); return ['WebApplication', 'BreadcrumbList', 'FAQPage'].every((k) => t.includes(k)); }));
   const canon = await page.locator('link[rel="canonical"]').getAttribute('href');
   ok('canonical correta', canon === 'https://andersoncostaimoveis.com.br/simulador-financiamento-imobiliario/', canon);
   ok('1280px sem rolagem lateral', await semRolagemLateral(page));
