@@ -1,0 +1,29 @@
+# Gera as artes pendentes do Estúdio (posts e Stories agendados) três vezes por dia.
+# Precisa do segredo ESTUDIO_TOKEN no repositório (Settings > Secrets and variables > Actions).
+name: Artes do Estudio
+on:
+  schedule:
+    - cron: '17 11,16,22 * * *' # 08h17, 13h17 e 19h17 em Brasília
+  workflow_dispatch:
+concurrency: estudio-artes
+jobs:
+  artes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Ferramentas
+        run: |
+          mkdir -p /tmp/r && cd /tmp/r && npm init -y >/dev/null
+          npm i esbuild@0.24.0 playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: Montar o desenho das peças
+        run: /tmp/r/node_modules/.bin/esbuild scripts/estudio-render/pecas.js --bundle --format=iife --target=es2022 --minify --charset=utf8 --outfile=/tmp/r/estudio-render.js
+      - name: Gerar e enviar as artes
+        working-directory: /tmp/r
+        run: cp "$GITHUB_WORKSPACE/scripts/estudio-render/render.mjs" . && node render.mjs estudio-render.js
+        env:
+          ESTUDIO_TOKEN: ${{ secrets.ESTUDIO_TOKEN }}
