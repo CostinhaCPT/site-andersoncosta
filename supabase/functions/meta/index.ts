@@ -19,7 +19,7 @@ function cors(origin: string | null) {
   return { "Access-Control-Allow-Origin": ok ? origin! : SITE, "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
 }
 const json = (b: unknown, s: number, o: string | null) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json", ...cors(o) } });
-const normal = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const normal = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------------------------ Graph API
@@ -375,6 +375,24 @@ async function comentario(v: Record<string, any>) {
   } catch (e) { await sb.from("comentarios_dm").update({ erro: (e as Error).message.slice(0, 300) }).eq("comentario_id", cid); }
 }
 
+// ------------------------------------------------------------------ conferência antes de publicar
+/** Devolve o motivo para não publicar, ou null. Confere arte pronta e imóveis ainda disponíveis. */
+async function impedimento(c: Record<string, any>): Promise<string | null> {
+  if (!(c.arquivos ?? []).length) return "A peça não tem arte pronta.";
+  if (c.dados?.render && !c.dados?.renderizado) return "A arte desta peça não foi gerada a tempo.";
+  const cods = new Set<string>((c.dados?.imoveis ?? []).filter((x: unknown) => typeof x === "string"));
+  if (c.dados?.render?.codigo) cods.add(c.dados.render.codigo);
+  if (/^(AC|DM)-/i.test(c.imovel_codigo ?? "")) cods.add(c.imovel_codigo);
+  if (!cods.size) return null;
+  const { data } = await sb.from("imoveis").select("codigo, status").in("codigo", [...cods]);
+  for (const k of cods) {
+    const im = (data ?? []).find((x) => x.codigo === k);
+    if (!im) return `Imóvel ${k} não está no catálogo.`;
+    if (im.status !== "disponivel") return `Imóvel ${k} não está mais disponível (${im.status}).`;
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ servidor
 async function papel(req: Request, body: Record<string, any>) {
   if (body.acao === "publicar_agendados" || body.acao === "metricas") {
@@ -413,17 +431,23 @@ Deno.serve(async (req) => {
   if (!quem) return json({ erro: "acesso negado" }, 403, origin);
   try {
     if (body.acao === "publicar_agendados") {
-      const { data } = await sb.from("criativos").select("id, modo, tipo, imovel_codigo, titulo").eq("status", "agendado").lte("agendado_para", new Date().toISOString()).order("agendado_para").limit(5);
+      const { data } = await sb.from("criativos").select("id, modo, tipo, imovel_codigo, titulo, arquivos, dados").eq("status", "agendado").lte("agendado_para", new Date().toISOString()).order("agendado_para").limit(5);
       const res = [];
       for (const c of data ?? []) {
-        if (c.modo === "assistido") {
-          // Com música: a Meta não deixa programa de fora pôr música da biblioteca. Avisa o Anderson para postar pelo app.
-          const { data: pego } = await sb.from("criativos").update({ status: "aguardando", atualizado_em: new Date().toISOString() }).eq("id", c.id).eq("status", "agendado").select("id");
-          if (pego?.length) await sb.from("notificacoes").insert({ titulo: `Hora de postar ${c.imovel_codigo ?? ""}`.trim(), corpo: `${c.titulo ?? c.tipo}: toque para salvar, copiar a legenda e escolher a música.`, url: `/admin/?aba=estudio&postar=${c.id}`, chave: `postar-${c.id}` }).then(() => {}, () => {});
-          res.push({ id: c.id, aviso: true });
+        // Regra do Anderson: só publica com as telas prontas e o imóvel ainda disponível
+        const motivo = await impedimento(c);
+        if (motivo) {
+          await sb.from("criativos").update({ status: "erro", erro: motivo, atualizado_em: new Date().toISOString() }).eq("id", c.id).eq("status", "agendado");
+          await sb.from("notificacoes").insert({ titulo: `Post não saiu: ${c.imovel_codigo ?? c.tipo}`, corpo: motivo, url: "/admin/?aba=estudio", chave: `impedido-${c.id}` }).then(() => {}, () => {});
+          res.push({ id: c.id, impedido: motivo });
           continue;
         }
-        try { await publicar(c.id); res.push({ id: c.id, ok: true }); } catch (e) { res.push({ id: c.id, erro: (e as Error).message }); }
+        // "Com música" não trava mais a agenda: sai sozinho no horário e o Anderson põe a música depois, se quiser.
+        try {
+          await publicar(c.id);
+          res.push({ id: c.id, ok: true });
+          if (c.modo === "assistido") await sb.from("notificacoes").insert({ titulo: `Publicado sem música: ${c.imovel_codigo ?? ""}`.trim(), corpo: `${c.titulo ?? c.tipo}. Se quiser, abra o post no Instagram e adicione a música.`, url: "/admin/?aba=estudio", chave: `musica-${c.id}` }).then(() => {}, () => {});
+        } catch (e) { res.push({ id: c.id, erro: (e as Error).message }); }
       }
       return json({ publicados: res }, 200, origin);
     }
