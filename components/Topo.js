@@ -16,7 +16,14 @@ export default function Topo() {
   const [a, setA] = useState(false);
   const [r, setR] = useState(false);
   const p = usePathname() || '';
-  useEffect(() => { const f = () => setR(window.scrollY > 40); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
+  // Histerese: o topo encolhe ao passar de 90 px e só volta abaixo de 10 px. Com um limite único (40 px), encolher o topo
+  // mudava a altura da página, o navegador corrigia a rolagem para baixo do limite e o topo ficava pulando sem parar.
+  useEffect(() => {
+    let quadro = 0;
+    const f = () => { cancelAnimationFrame(quadro); quadro = requestAnimationFrame(() => { const y = window.scrollY; setR((atual) => (atual ? y > 10 : y > 90)); }); };
+    f(); window.addEventListener('scroll', f, { passive: true });
+    return () => { cancelAnimationFrame(quadro); window.removeEventListener('scroll', f); };
+  }, []);
   useEffect(() => { setA(false); }, [p]);
   const conversar = () => abrirWhats('Olá, Anderson! Vim pelo site e quero conversar sobre imóveis.', { local: 'topo' });
   return (
