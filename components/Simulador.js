@@ -163,7 +163,7 @@ export default function Simulador() {
         const fs = await filtros().catch(() => null);
         const c = fs?.cidades?.find((x) => M.normalizar(x.nome) === M.normalizar(mun.nome));
         if (c) {
-          const qs = new URLSearchParams({ cidade: c.slug, finalidade: 'venda', disponibilidade: 'disponivel', preco_max: String(r.potencial), ordenar: 'preco_desc', por_pagina: '50', pagina: '1' });
+          const qs = new URLSearchParams({ cidade: c.slug, finalidade: 'venda', disponibilidade: 'disponivel', preco_max: String(M.faixaCuradoria(r.potencial).teto), ordenar: 'preco_desc', por_pagina: '50', pagina: '1' });
           const d = await getJson(`${IMO}/v1/imoveis?${qs}`).catch(() => null);
           tem = M.recomendar(cfg, r, d?.dados || []).length > 0;
         }
@@ -404,7 +404,7 @@ export default function Simulador() {
 
 function CardImovel({ i, gostei, marcarInteresse }) {
   const url = seguro(i.url, HOSTS_SITE), foto = seguro(i.foto, HOSTS_FOTO);
-  const papel = i.papel === 'folga' ? 'Mais folga na parcela' : i.papel === 'orcamento' ? 'Aproveita melhor o orçamento' : 'O imóvel que você viu';
+  const papel = { potencial: 'Dentro do seu potencial', negociar: 'Pede negociação', folga: 'Mais folga na parcela', orcamento: 'Aproveita melhor o orçamento' }[i.papel] || 'O imóvel que você viu';
   return (
     <article className="cx-imovel">
       <div className="cx-imovel-foto">
@@ -419,10 +419,11 @@ function CardImovel({ i, gostei, marcarInteresse }) {
           <dl className="cx-mini">
             <div><dt>Entrada</dt><dd>{brl(i.entrada)}</dd></div>
             <div><dt>Parcela</dt><dd>{brl(i.parcela)}</dd></div>
-            {i.papel === 'origem' && i.complemento > 0 && <div><dt>A complementar</dt><dd>{brl(i.complemento)}</dd></div>}
+            {(i.papel === 'origem' || i.papel === 'negociar') && i.complemento > 0 && <div><dt>A complementar</dt><dd>{brl(i.complemento)}</dd></div>}
           </dl>
         )}
         {i.papel === 'origem' && i.calculado !== false && <p className="cx-nota">{i.compativel ? 'Cabe na simulação, sujeito à confirmação do banco.' : 'Com os dados de hoje, este imóvel pede um valor a mais. Podemos avaliar mais entrada, renda de mais uma pessoa ou opções parecidas.'}</p>}
+        {i.papel === 'negociar' && <p className="cx-nota">{i.diferenca_potencial > 0 ? `Fica ${brl(i.diferenca_potencial)} acima do seu potencial.` : 'Fica perto do seu potencial, com algum ajuste.'} Dá para negociar o preço com o vendedor, reforçar a entrada ou somar a renda de mais uma pessoa.</p>}
         {i.financiamento_a_confirmar && <p className="cx-dica">Aceitação de financiamento a confirmar com o proprietário.</p>}
         <div className="cx-imovel-acoes">
           {url && <a className="cx-btn cx-btn-borda" href={url} target="_blank" rel="noopener">Conhecer este imóvel</a>}
@@ -525,7 +526,8 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
       {res.imovel_origem && <section className="cx-secao"><h2>O imóvel que você viu</h2><div className="cx-imoveis cx-imoveis-um"><CardImovel i={res.imovel_origem} gostei={gostei} marcarInteresse={marcarInteresse} /></div></section>}
       {temPotencial && (
         <section className="cx-secao">
-          <h2>Imóveis que cabem na sua simulação</h2>
+          <h2>Imóveis que separei para você</h2>
+          <p className="cx-sub">Do catálogo, os que ficam entre 10% abaixo e 15% acima do seu potencial. Os que passam do potencial são ótimos para negociar.</p>
           {res.imoveis.length ? <div className="cx-imoveis">{res.imoveis.map((i) => <CardImovel key={i.codigo} i={i} gostei={gostei} marcarInteresse={marcarInteresse} />)}</div>
             : <p className="cx-nota">{res.catalogo?.indisponivel ? 'O catálogo não respondeu agora. Posso te enviar as opções pelo WhatsApp.' : `Não encontrei imóveis confirmados dentro deste cenário${res.municipio ? ` em ${res.municipio.nome}` : ''} entre os anúncios consultados. Posso buscar alternativas com você.`}</p>}
         </section>
