@@ -16,6 +16,8 @@ const HOSTS_FOTO = ['ngvnlaxtstjqmsoillne.supabase.co', 'fotos.anderson-ebc.work
 const HOSTS_SITE = ['andersoncostaimoveis.com.br', 'www.andersoncostaimoveis.com.br'];
 const CIDADES_PADRAO = ['Jaraguá do Sul', 'Guaramirim', 'Schroeder', 'Corupá', 'Massaranduba', 'Pomerode'];
 const TOTAL = 4;
+// Pop-up de saída: variante C (aviso de imóvel novo) só liga quando houver a rotina de avisos no CRM
+const VARIANTE_C = false;
 
 const brl = (n) => (Number.isFinite(n) ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : '');
 const brlCentavos = (n) => (Number.isFinite(n) ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: n % 1 ? 2 : 0 }) : '');
@@ -80,11 +82,12 @@ const filtros = async () => (cache.filtros ??= (await getJson(`${IMO}/v1/imoveis
 
 const Seta = () => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Check = () => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const Xis = () => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>;
 const Whats = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.8 11.9 11.9 0 004.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 001.8-1.3 2.3 2.3 0 00.2-1.3c-.1-.1-.3-.2-.5-.3z" /></svg>;
 
 export default function Simulador() {
   const [etapa, setEtapa] = useState(0);
-  const [f, setF] = useState({ renda: '', nome: '', cidade: '', outraNome: '', outraUf: 'SC', entrada: '', entradaModo: '', telefone: '', email: '', site: '' });
+  const [f, setF] = useState({ renda: '', nome: '', cidade: '', outraNome: '', outraUf: 'SC', entrada: '', entradaModo: '', temImovel: '', telefone: '', email: '', site: '' });
   const [erro, setErro] = useState('');
   const [campos, setCampos] = useState({});
   const [previa, setPrevia] = useState(null);
@@ -96,6 +99,8 @@ export default function Simulador() {
   const [gostei, setGostei] = useState({});
   const [contato, setContato] = useState('');
   const [entradaFinal, setEntradaFinal] = useState(null);
+  const [saida, setSaida] = useState(null); // pop-up de saída: 'A' (antes do resultado), 'B' ou 'C' (depois)
+  const saidaRef = useRef({ mostrado: false, inicio: 0 });
   const idem = useRef(null);
   const titulo = useRef(null);
   const topo = useRef(null);
@@ -137,6 +142,32 @@ export default function Simulador() {
     const t = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'hotmail.con': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'outlok.com': 'outlook.com', 'yahoo.con': 'yahoo.com' };
     return a && t[d] ? `${a}@${t[d]}` : '';
   }, [f.email]);
+  // Estado dos campos enquanto digita: X vermelho com o motivo, ou check verde
+  const telInfo = useMemo(() => {
+    const v = f.telefone.trim();
+    if (!v) return { estado: '', msg: '' };
+    if (fone) return { estado: 'ok', msg: 'Número válido.' };
+    const d = v.replace(/\D/g, '');
+    if (v.startsWith('+')) return { estado: 'erro', msg: 'Confira o código do país e o número.' };
+    if (d.length < 10) { const n = 11 - d.length; return { estado: 'erro', msg: `${n === 1 ? 'Falta 1 dígito' : `Faltam ${n} dígitos`}. Exemplo: (47) 99999-9999` }; }
+    if (d.length === 10) return { estado: 'erro', msg: 'Esse parece um número fixo. Use um celular com WhatsApp, com o 9 na frente.' };
+    if (d.length > 11) return { estado: 'erro', msg: 'Tem dígitos a mais. Confira o DDD e o número.' };
+    return { estado: 'erro', msg: 'Confira o DDD e o número do celular.' };
+  }, [f.telefone, fone]);
+  const emailInfo = useMemo(() => {
+    const v = f.email.trim();
+    if (!v) return { estado: '', msg: '' };
+    if (/\s/.test(v)) return { estado: 'erro', msg: 'Tire os espaços do e-mail.' };
+    if (sugestaoEmail) return { estado: 'erro', msg: '' };
+    if (emailOk) return { estado: 'ok', msg: 'E-mail válido.' };
+    const partes = v.split('@');
+    if (partes.length === 1) return { estado: 'erro', msg: 'Falta o @. Exemplo: nome@gmail.com' };
+    if (partes.length > 2) return { estado: 'erro', msg: 'Use só um @.' };
+    if (!partes[0]) return { estado: 'erro', msg: 'Falta o seu nome antes do @.' };
+    if (!partes[1]) return { estado: 'erro', msg: 'Complete depois do @. Exemplo: @gmail.com' };
+    if (!partes[1].includes('.')) return { estado: 'erro', msg: 'Falta o final do e-mail, como .com ou .com.br' };
+    return { estado: 'erro', msg: 'Confira o e-mail. Exemplo: nome@gmail.com' };
+  }, [f.email, emailOk, sugestaoEmail]);
 
   const ir = (n) => { if (n > etapa && etapa >= 1 && etapa <= TOTAL) evento('simulation_step_completed', { etapa }); setErro(''); setEtapa(n); };
   const comecar = () => { if (!iniciou.current) { iniciou.current = true; evento('simulation_started'); } ir(1); };
@@ -179,13 +210,13 @@ export default function Simulador() {
 
   async function revelar(e) {
     e?.preventDefault();
-    if (!fone) { setCampos({ telefone: 'Informe um celular com DDD. Exemplo: (47) 99999-9999' }); return; }
-    if (!emailOk) { setCampos({ email: 'Confira o e-mail ou deixe em branco.' }); return; }
+    if (!fone) { setCampos({ telefone: telInfo.msg || 'Informe um celular com DDD. Exemplo: (47) 99999-9999' }); document.getElementById('cx-tel')?.focus(); return; }
+    if (!emailOk || sugestaoEmail) { setCampos({ email: emailInfo.msg || (sugestaoEmail ? `Confira o e-mail. Você quis dizer ${sugestaoEmail}?` : 'Confira o e-mail ou deixe em branco.') }); document.getElementById('cx-email')?.focus(); return; }
     setOcupado(true); setErro('');
     try {
       const o = origem(); // só UTMs da campanha, sem dado pessoal
       const r = await chamar({
-        acao: 'registrar', idem: idem.current, nome: f.nome.trim(), telefone: fone.number, email: f.email.trim(), renda, entrada: entradaFinal,
+        acao: 'registrar', idem: idem.current, nome: f.nome.trim(), telefone: fone.number, email: f.email.trim(), renda, entrada: entradaFinal, tem_imovel: f.temImovel || null,
         cidade: previa?.municipio ? { ibge: previa.municipio.ibge } : cidadeEscolhida, imovel: origemImovel?.codigo || null, site: f.site,
         origem: { utm_source: o.utm_source, utm_medium: o.utm_medium, utm_campaign: o.utm_campaign, utm_content: o.utm_content, utm_term: o.utm_term },
       });
@@ -224,6 +255,51 @@ export default function Simulador() {
   }
   const ajustar = () => { setRes(null); setConsent({ atendimento: { valor: false, estado: '' }, publicidade: { valor: false, estado: '' } }); setGostei({}); setContato(''); ir(1); };
 
+  // Pop-up de saída: uma vez por sessão, nunca antes de 20 segundos, sem cobrir a tela inteira
+  useEffect(() => {
+    saidaRef.current.inicio = Date.now();
+    try { if (sessionStorage.getItem('cx_saida')) saidaRef.current.mostrado = true; } catch {}
+  }, []);
+  useEffect(() => {
+    const variante = () => {
+      if (saidaRef.current.mostrado || Date.now() - saidaRef.current.inicio < 20000) return null;
+      if (etapa >= 1 && etapa <= 4) return 'A';
+      if (etapa !== 5 || !res || contato === 'ok' || contato === 'abrindo') return null;
+      if (!VARIANTE_C || consent.atendimento.valor || !(res.potencial > 0)) return 'B';
+      let v = '';
+      try { v = sessionStorage.getItem('cx_saida_var') || ''; if (!v) { v = Math.random() < 0.5 ? 'B' : 'C'; sessionStorage.setItem('cx_saida_var', v); } } catch { v = 'B'; }
+      return v;
+    };
+    const abrir = (gatilho) => {
+      const v = variante();
+      if (!v) return;
+      saidaRef.current.mostrado = true;
+      try { sessionStorage.setItem('cx_saida', '1'); } catch {}
+      setSaida(v);
+      evento('exit_popup', { variante: v, acao: 'exibido', gatilho });
+    };
+    const fora = (e) => { if (!e.relatedTarget && e.clientY <= 0) abrir('mouse'); };
+    let ultimoY = window.scrollY, ultimoT = performance.now(), parado;
+    const reiniciar = () => { clearTimeout(parado); parado = setTimeout(() => abrir('parado'), 45000); };
+    const rolar = () => {
+      const y = window.scrollY, t = performance.now();
+      if ((ultimoY - y) / Math.max(1, t - ultimoT) > 2.5 && y > 300) abrir('rolagem');
+      ultimoY = y; ultimoT = t; reiniciar();
+    };
+    const toque = window.matchMedia?.('(pointer: coarse)').matches;
+    if (toque) { window.addEventListener('scroll', rolar, { passive: true }); window.addEventListener('touchstart', reiniciar, { passive: true }); reiniciar(); }
+    else document.addEventListener('mouseout', fora);
+    return () => { document.removeEventListener('mouseout', fora); window.removeEventListener('scroll', rolar); window.removeEventListener('touchstart', reiniciar); clearTimeout(parado); };
+  }, [etapa, res, contato, consent.atendimento.valor]);
+  const fecharSaida = (acao) => { evento('exit_popup', { variante: saida, acao }); setSaida(null); };
+  const popup = saida ? (
+    <SaidaPopup v={saida} etapa={etapa} res={res} consent={consent}
+      fechar={fecharSaida}
+      continuar={() => { fecharSaida('continuar'); titulo.current?.focus(); }}
+      falarComigo={() => { fecharSaida('whatsapp'); falarComigo(); }}
+      avisar={() => { evento('exit_popup', { variante: saida, acao: 'avisar' }); mudarConsentimento('atendimento', true); }} />
+  ) : null;
+
   const erroCampo = (k) => (campos[k] ? <p className="cx-erro-campo" id={`erro-${k}`}>{campos[k]}</p> : null);
   const msgErro = erro ? <p className="cx-erro" role="alert">{erro}</p> : null;
   const cabecalho = (voltar) => (
@@ -239,6 +315,7 @@ export default function Simulador() {
     return (
       <div className="cx" ref={topo}>
         <Resultado res={res} nome={f.nome.trim()} renda={renda} titulo={titulo} consent={consent} mudarConsentimento={mudarConsentimento} gostei={gostei} marcarInteresse={marcarInteresse} falarComigo={falarComigo} contato={contato} ajustar={ajustar} />
+        {popup}
       </div>
     );
   }
@@ -359,6 +436,14 @@ export default function Simulador() {
               </label>
             </fieldset>
             {erroCampo('entrada')}
+            <fieldset className="cx-tem-imovel">
+              <legend className="cx-label">Você tem um imóvel para dar na compra ou vender antes? <span className="cx-opcional">(opcional)</span></legend>
+              <div className="cx-chips cx-chips-2" role="group">
+                <button type="button" aria-pressed={f.temImovel === 'sim'} onClick={() => setF((x) => ({ ...x, temImovel: x.temImovel === 'sim' ? '' : 'sim' }))}>Sim, tenho</button>
+                <button type="button" aria-pressed={f.temImovel === 'nao'} onClick={() => setF((x) => ({ ...x, temImovel: x.temImovel === 'nao' ? '' : 'nao' }))}>Não tenho</button>
+              </div>
+              {f.temImovel === 'sim' && <p className="cx-dica">Ótimo. O valor dele não entra nesta conta; eu avalio com você e ele pode virar parte da entrada ou da negociação.</p>}
+            </fieldset>
             {msgErro}
             <button className="cx-btn" type="submit" disabled={ocupado}>Ver minhas possibilidades</button>
           </form>
@@ -383,13 +468,19 @@ export default function Simulador() {
             </ul>
             <p className="cx-ajuda">Para liberar o resultado, informe seu WhatsApp. É por ele que eu te atendo se você quiser conversar.</p>
             <label className="cx-label" htmlFor="cx-tel">WhatsApp</label>
-            <input className={`cx-input${campos.telefone ? ' cx-invalido' : ''}`} id="cx-tel" type="tel" inputMode="tel" autoComplete="tel" placeholder="(47) 99999-9999" value={f.telefone} required
-              onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, telefone: v.startsWith('+') ? v : new AsYouType('BR').input(v) })); setCampos((c) => ({ ...c, telefone: '' })); }}
-              aria-invalid={!!campos.telefone} aria-describedby={campos.telefone ? 'erro-telefone' : 'cx-tel-ver'} />
-            {campos.telefone ? erroCampo('telefone') : <p id="cx-tel-ver" className="cx-dica" aria-live="polite">{f.telefone ? (fone ? 'Número válido.' : 'Informe DDD e número. De outro país, comece com + e o código.') : ''}</p>}
+            <div className={`cx-campo${campos.telefone || telInfo.estado === 'erro' ? ' cx-campo-erro' : telInfo.estado === 'ok' ? ' cx-campo-ok' : ''}`}>
+              <input className={`cx-input${campos.telefone ? ' cx-invalido' : ''}`} id="cx-tel" type="tel" inputMode="tel" autoComplete="tel" placeholder="(47) 99999-9999" value={f.telefone} required
+                onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, telefone: v.startsWith('+') ? v : new AsYouType('BR').input(v) })); setCampos((c) => ({ ...c, telefone: '' })); }}
+                aria-invalid={!!campos.telefone || telInfo.estado === 'erro'} aria-describedby={campos.telefone ? 'erro-telefone' : 'cx-tel-ver'} />
+              {(campos.telefone || telInfo.estado) && <span className="cx-status" aria-hidden="true">{telInfo.estado === 'ok' && !campos.telefone ? <Check /> : <Xis />}</span>}
+            </div>
+            {campos.telefone ? erroCampo('telefone') : <p id="cx-tel-ver" className={telInfo.estado === 'erro' ? 'cx-erro-campo' : 'cx-dica cx-dica-ok'} aria-live="polite">{telInfo.msg}</p>}
             <label className="cx-label" htmlFor="cx-email">E-mail <span className="cx-opcional">(opcional)</span></label>
-            <input className={`cx-input${campos.email ? ' cx-invalido' : ''}`} id="cx-email" type="email" autoComplete="email" maxLength={254} placeholder="nome@email.com" value={f.email} onChange={set('email')} aria-invalid={!!campos.email} aria-describedby={campos.email ? 'erro-email' : 'cx-email-ver'} />
-            {campos.email ? erroCampo('email') : <p id="cx-email-ver" className="cx-dica" aria-live="polite">{sugestaoEmail ? <>Você quis dizer <button type="button" className="cx-link-btn" onClick={() => setF((x) => ({ ...x, email: sugestaoEmail }))}>{sugestaoEmail}</button>?</> : !emailOk ? 'Confira o e-mail.' : ''}</p>}
+            <div className={`cx-campo${campos.email || emailInfo.estado === 'erro' ? ' cx-campo-erro' : emailInfo.estado === 'ok' ? ' cx-campo-ok' : ''}`}>
+              <input className={`cx-input${campos.email ? ' cx-invalido' : ''}`} id="cx-email" type="email" autoComplete="email" maxLength={254} placeholder="nome@gmail.com" value={f.email} onChange={set('email')} aria-invalid={!!campos.email || emailInfo.estado === 'erro'} aria-describedby={campos.email ? 'erro-email' : 'cx-email-ver'} />
+              {(campos.email || emailInfo.estado) && <span className="cx-status" aria-hidden="true">{emailInfo.estado === 'ok' && !campos.email ? <Check /> : <Xis />}</span>}
+            </div>
+            {campos.email ? erroCampo('email') : <p id="cx-email-ver" className={emailInfo.estado === 'erro' ? 'cx-erro-campo' : 'cx-dica cx-dica-ok'} aria-live="polite">{sugestaoEmail ? <>Você quis dizer <button type="button" className="cx-link-btn" onClick={() => { setF((x) => ({ ...x, email: sugestaoEmail })); setCampos((c) => ({ ...c, email: '' })); }}>{sugestaoEmail}</button>?</> : emailInfo.msg}</p>}
             <div className="cx-hp" aria-hidden="true"><label htmlFor="cx-site">Não preencha</label><input id="cx-site" tabIndex={-1} autoComplete="off" value={f.site} onChange={set('site')} /></div>
             {msgErro}
             <button className="cx-btn" type="submit" disabled={ocupado}>{ocupado ? 'Calculando…' : 'Ver meu potencial de compra'}</button>
@@ -397,6 +488,59 @@ export default function Simulador() {
             <p className="cx-privacidade">Uso seu nome, WhatsApp, e-mail e os valores informados só para registrar esta simulação e te atender. Sou eu, Anderson Costa ({SITE.creci}), o responsável por esses dados. Não consulto CPF, não envio mensagem automática sem sua autorização e você pode pedir a exclusão quando quiser. <a href="/politica-de-privacidade/" target="_blank" rel="noopener">Política de privacidade</a>.</p>
           </form>
         )}
+      </div>
+      {popup}
+    </div>
+  );
+}
+
+// Pop-up de saída: convite, sem culpa e sem urgência falsa. Cartão no rodapé no celular (não cobre a tela toda).
+function SaidaPopup({ v, etapa, res, consent, fechar, continuar, falarComigo, avisar }) {
+  const btn = useRef(null);
+  useEffect(() => {
+    btn.current?.focus();
+    const esc = (e) => { if (e.key === 'Escape') fechar('fechado'); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, []);
+  const agoraNao = <button type="button" className="cx-link-btn cx-saida-nao" onClick={() => fechar('agora_nao')}>Agora não</button>;
+  let titulo, texto, acoes;
+  if (v === 'A') {
+    const pronto = etapa === 4;
+    titulo = pronto ? 'Seu resultado já está pronto' : 'Falta pouco para ver o seu potencial';
+    texto = pronto ? 'Falta só o seu WhatsApp para eu liberar. Ele serve para eu te atender se você quiser conversar. Não envio mensagem automática sem sua autorização.'
+      : 'Leva menos de um minuto até o resultado, com os imóveis que combinam com você. Se preferir, faço essa conta com você pelo WhatsApp.';
+    const wa = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent('Olá, Anderson! Comecei a simulação no site e prefiro fazer a conta com você.')}`;
+    acoes = (<>
+      <button type="button" ref={btn} className="cx-btn" onClick={continuar}>{pronto ? 'Liberar meu resultado' : 'Continuar a simulação'}</button>
+      <a className="cx-btn cx-btn-borda" href={wa} target="_blank" rel="noopener" onClick={() => { evento('whatsapp_click', { local: 'saida_simulador' }); fechar('whatsapp'); }}><Whats /> Fazer a conta com o Anderson</a>
+    </>);
+  } else if (v === 'C' && !consent.atendimento.valor) {
+    const { piso, teto } = M.faixaCuradoria(res.potencial);
+    titulo = 'Quer que eu te avise quando aparecer o imóvel certo?';
+    texto = `Quando entrar um imóvel entre ${brl(piso)} e ${brl(teto)}, te mando pelo WhatsApp. Só envio o que fizer sentido para a sua simulação.`;
+    acoes = (<>
+      <button type="button" ref={btn} className="cx-btn" onClick={avisar} disabled={consent.atendimento.estado === 'salvando'}>Quero ser avisado</button>
+      <p className="cx-dica">Ao tocar em "Quero ser avisado", você autoriza receber pelo WhatsApp orientações e oportunidades relacionadas à sua simulação. Dá para cancelar quando quiser.</p>
+    </>);
+  } else if (v === 'C') {
+    titulo = 'Combinado';
+    texto = 'Te aviso pelo WhatsApp quando entrar um imóvel no seu potencial. Se quiser adiantar, a gente conversa agora.';
+    acoes = <button type="button" ref={btn} className="cx-btn cx-btn-whats" onClick={falarComigo}><Whats /> Conversar agora</button>;
+  } else {
+    titulo = 'Antes de sair: quer que eu confirme esse valor?';
+    texto = res?.potencial > 0
+      ? `${brl(res.potencial)} é uma estimativa. FGTS, idade e o banco certo podem mudar esse número. Em uma conversa de 15 minutos eu confiro com você e separo os imóveis que fazem sentido.`
+      : 'Sem entrada hoje, ainda existem caminhos, como o FGTS e os programas do governo. Em uma conversa de 15 minutos eu te mostro quais valem para você.';
+    acoes = <button type="button" ref={btn} className="cx-btn cx-btn-whats" onClick={falarComigo}><Whats /> Quero confirmar com o Anderson</button>;
+  }
+  return (
+    <div className="cx-saida-fundo" onClick={(e) => { if (e.target === e.currentTarget) fechar('fora'); }}>
+      <div className="cx-saida" role="dialog" aria-modal="true" aria-labelledby="cx-saida-t" aria-describedby="cx-saida-d">
+        <button type="button" className="cx-saida-x" aria-label="Fechar" onClick={() => fechar('fechado')}><Xis /></button>
+        <h2 id="cx-saida-t">{titulo}</h2>
+        <p id="cx-saida-d">{texto}</p>
+        <div className="cx-saida-acoes">{acoes}{agoraNao}</div>
       </div>
     </div>
   );
@@ -484,6 +628,8 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
   const cidade = res.municipio ? `${res.municipio.nome}/${res.municipio.uf}` : res.cidade_informada;
   const estadoTxt = (e) => (e === 'salvando' ? 'Salvando…' : e === 'salvo' ? 'Escolha salva.' : e === 'erro' ? 'Não consegui salvar. Toque de novo para tentar.' : '');
   const m = res.modalidade;
+  const [tipo, setTipo] = useState('todos');
+  const lista = tipo !== 'todos' && res.imoveis_por_tipo?.[tipo] ? res.imoveis_por_tipo[tipo] : res.imoveis;
   return (
     <div className="cx-resultado">
       <div className="cx-res-topo">
@@ -528,7 +674,12 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
         <section className="cx-secao">
           <h2>Imóveis que separei para você</h2>
           <p className="cx-sub">Do catálogo, os que ficam entre 10% abaixo e 15% acima do seu potencial. Os que passam do potencial são ótimos para negociar.</p>
-          {res.imoveis.length ? <div className="cx-imoveis">{res.imoveis.map((i) => <CardImovel key={i.codigo} i={i} gostei={gostei} marcarInteresse={marcarInteresse} />)}</div>
+          {res.imoveis_por_tipo && (
+            <div className="cx-chips cx-chips-tipo" role="group" aria-label="Tipo de imóvel">
+              {[['todos', 'Todos'], ['casa', 'Casas'], ['apartamento', 'Apartamentos']].map(([k, t]) => <button type="button" key={k} aria-pressed={tipo === k} onClick={() => { setTipo(k); evento('simulator_filter', { tipo: k }); }}>{t}</button>)}
+            </div>
+          )}
+          {lista.length ? <div className="cx-imoveis">{lista.map((i) => <CardImovel key={i.codigo} i={i} gostei={gostei} marcarInteresse={marcarInteresse} />)}</div>
             : <p className="cx-nota">{res.catalogo?.indisponivel ? 'O catálogo não respondeu agora. Posso te enviar as opções pelo WhatsApp.' : `Não encontrei imóveis confirmados dentro deste cenário${res.municipio ? ` em ${res.municipio.nome}` : ''} entre os anúncios consultados. Posso buscar alternativas com você.`}</p>}
         </section>
       )}

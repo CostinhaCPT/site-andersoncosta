@@ -159,3 +159,37 @@
 .cx-faq details { border-bottom: 1px solid var(--linha); }
 .cx-faq details p { color: var(--texto-2); margin: 0 0 14px; }
 .cx-fontes { font-size: .9rem; color: var(--texto-2); margin-top: 40px; }
+
+/* Validação ao vivo dos campos: X vermelho com o motivo, ou check verde */
+.cx-campo { position: relative; }
+.cx-campo .cx-input { padding-right: 46px; }
+.cx-status { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; }
+.cx-campo-erro .cx-input, .cx-campo-erro .cx-input:focus { border-color: #b42318; }
+.cx-campo-erro .cx-input:focus { box-shadow: 0 0 0 3px rgba(180,35,24,.14); }
+.cx-campo-erro .cx-status { color: #b42318; }
+.cx-campo-ok .cx-input, .cx-campo-ok .cx-input:focus { border-color: #1f7a45; }
+.cx-campo-ok .cx-status { color: #1f7a45; }
+.cx-dica-ok { color: #1f7a45; }
+
+/* Imóvel para dar na compra (opcional) */
+.cx-tem-imovel { border: 0; padding: 0; margin: 18px 0 0; }
+.cx-tem-imovel legend { padding: 0; }
+.cx-chips-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 360px) { .cx-chips-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Filtro de tipo no resultado */
+.cx-chips-tipo { grid-template-columns: repeat(3, minmax(0, max-content)); margin: 0 0 16px; }
+.cx-chips-tipo button { padding: 0 18px; }
+
+/* Pop-up de saída: cartão no rodapé no celular, centralizado no computador */
+.cx-saida-fundo { position: fixed; inset: 0; z-index: 1000; background: rgba(7,7,7,.45); display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+.cx-saida { position: relative; background: #fff; color: var(--texto); width: 100%; max-width: 520px; border-radius: 20px 20px 0 0; padding: 28px 22px 22px; box-shadow: 0 -12px 40px rgba(7,7,7,.2); max-height: 70vh; overflow: auto; }
+.cx-saida h2 { font-size: 1.35rem; line-height: 1.25; margin: 0 36px 10px 0; }
+.cx-saida p { margin: 0 0 16px; color: var(--texto-2); }
+.cx-saida-acoes { display: grid; gap: 10px; }
+.cx-saida-acoes .cx-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.cx-saida-acoes .cx-dica { margin: 0; font-size: .85rem; }
+.cx-saida-nao { justify-self: center; padding: 8px 12px; }
+.cx-saida-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; background: none; color: var(--texto-2); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.cx-saida-x:hover { background: var(--papel); }
+@media (min-width: 720px) { .cx-saida-fundo { align-items: center; padding: 24px; } .cx-saida { border-radius: 20px; padding: 32px 30px 26px; } }

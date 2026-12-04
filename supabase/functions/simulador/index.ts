@@ -188,6 +188,14 @@ async function registrar(req: Request, body: any, o: string | null) {
   const r = M.simularPublico(cfg, { renda, entrada }, mun, { aoVivo: true });
   const busca = await imoveisAte(r.municipio, r.potencial > 0 ? M.faixaCuradoria(r.potencial).teto : 0).catch(() => ({ lista: [], consultados: 0, total: 0, falhou: true }));
   const sugeridos = M.recomendar(cfg, r, busca.lista, { aoVivo: true });
+  // Filtro do resultado: curadoria separada para casas e para apartamentos (só quando os dois grupos existem)
+  const porTipo: Record<string, any[]> = {};
+  for (const g of ["casa", "apartamento"]) {
+    const lista = busca.lista.filter((p: any) => (M.GRUPO_TIPO as any)[p.tipo] === g);
+    if (lista.length) porTipo[g] = M.recomendar(cfg, r, lista, { aoVivo: true });
+  }
+  const filtroTipo = porTipo.casa?.length && porTipo.apartamento?.length ? porTipo : null;
+  const temImovel = body.tem_imovel === "sim" ? true : body.tem_imovel === "nao" ? false : null;
   const codOrigem = String(body.imovel ?? "").toUpperCase().slice(0, 12);
   const origemImovel = codOrigem ? await imovelPorCodigo(codOrigem).catch(() => null) : null;
   const cenarioOrigem = origemImovel ? M.cenarioDoImovel(cfg, r, origemImovel, { aoVivo: true }) : null;
@@ -195,6 +203,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     ...publico(r),
     cidade_informada: mun ? `${mun.nome}/${mun.uf}` : String(body.cidade?.nome ?? "").slice(0, 80) || null,
     imoveis: sugeridos,
+    imoveis_por_tipo: filtroTipo,
     imovel_origem: cenarioOrigem,
     catalogo: { consultados: busca.consultados, total_na_faixa: busca.total, indisponivel: !!(busca as any).falhou },
   };
@@ -206,7 +215,7 @@ async function registrar(req: Request, body: any, o: string | null) {
   const aberto = (leads ?? []).find((l) => (l.funil ?? "compra") === "compra" && !["venda", "perdido"].includes(l.etapa)) ?? null;
   const agora = new Date().toISOString();
   const cidadeTxt = mun?.nome ?? null;
-  const marca = { ultima: agora, potencial: r.potencial, cidade: cidadeTxt, total: ((aberto?.campos as any)?.simulador?.total ?? 0) + 1, retorno: !!aberto };
+  const marca = { ultima: agora, potencial: r.potencial, cidade: cidadeTxt, total: ((aberto?.campos as any)?.simulador?.total ?? 0) + 1, retorno: !!aberto, ...(temImovel !== null ? { tem_imovel: temImovel } : {}) };
   let leadId: string, contatoId: string | null;
   if (aberto) {
     const upd: Record<string, unknown> = { ultima_atividade: agora, atualizado_em: agora, campos: { ...(aberto.campos ?? {}), simulador: marca } };
@@ -215,6 +224,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     if (aberto.faixa_max == null && r.potencial > 0) upd.faixa_max = r.potencial;
     if (!(aberto.regioes ?? []).length && cidadeTxt) upd.regioes = [cidadeTxt];
     if (!aberto.credito) upd.credito = "vai_financiar";
+    if (temImovel === true) upd.tem_imovel_para_vender = true;
     await sb.from("leads").update(upd).eq("id", aberto.id);
     leadId = aberto.id; contatoId = aberto.contato_id;
   } else {
@@ -222,7 +232,7 @@ async function registrar(req: Request, body: any, o: string | null) {
       nome, whatsapp: digitos, email: mail || null, etapa: "novo", funil: "compra", canal: "Simulador",
       origem: { canal: "simulador", pagina: PAGINA, ...(codOrigem ? { imovel: codOrigem } : {}), ...origemPermitida(body.origem) },
       faixa_max: r.potencial > 0 ? r.potencial : null, regioes: cidadeTxt ? [cidadeTxt] : null, credito: "vai_financiar",
-      campos: { simulador: marca }, automacao_pausada_ate: PAUSA, ultima_atividade: agora,
+      campos: { simulador: marca }, automacao_pausada_ate: PAUSA, ultima_atividade: agora, ...(temImovel !== null ? { tem_imovel_para_vender: temImovel } : {}),
     }).select("id, contato_id").single();
     if (error) throw error;
     leadId = novo.id; contatoId = novo.contato_id;
@@ -233,7 +243,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     chave_hash: await sha(chave), idem, lead_id: leadId, contato_id: contatoId, lead_existia: !!aberto,
     primeiro_nome: nome, telefone_e164: fone, email: mail || null, renda, entrada,
     municipio_ibge: mun?.ibge ?? null, municipio_nome: mun?.nome ?? null, uf: mun?.uf ?? null, imovel_origem: origemImovel ? codOrigem : null,
-    resultado, imoveis_sugeridos: sugeridos.map((x: any) => x.codigo), origem: origemPermitida(body.origem),
+    resultado, imoveis_sugeridos: [...new Set([...sugeridos, ...(filtroTipo?.casa ?? []), ...(filtroTipo?.apartamento ?? [])].map((x: any) => x.codigo))], origem: origemPermitida(body.origem),
     motor_versao: M.MOTOR_VERSAO, config_versao: cfg.versao_config,
   }).select("id").single();
   if (eSim) {
@@ -245,7 +255,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     r.potencial > 0 ? `Potencial estimado ${brl(r.potencial)}` : "Sem cenário financiado com os dados informados",
     r.parcela ? `parcela ${brl(r.parcela)}` : null,
     entrada === null ? "entrada não definida" : entrada === 0 ? "sem entrada disponível" : `entrada declarada ${brl(entrada)}`,
-    `renda ${brl(renda)}`, cidadeTxt, origemImovel ? `veio do imóvel ${codOrigem}` : null,
+    `renda ${brl(renda)}`, cidadeTxt, temImovel ? "tem imóvel para dar na compra" : null, origemImovel ? `veio do imóvel ${codOrigem}` : null,
   ].filter(Boolean).join(" · ");
   await sb.from("atividades").insert({
     contato_id: contatoId, negocio_id: leadId, tipo: "simulacao", quando: agora,

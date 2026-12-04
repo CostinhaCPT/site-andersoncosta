@@ -121,3 +121,16 @@ test('imóvel de origem acima da capacidade mostra o complemento sem dizer que �
   assert.equal(o.compativel, false);
   assert.ok(o.complemento > 0);
 });
+
+test('curadoria: no máximo 2 imóveis do mesmo bairro, salvo para chegar a 3', () => {
+  const r = M.simularPublico(cfg, { renda: 9000, entrada: 60000 }, MUN_API);
+  const P = r.potencial;
+  const base = { cidade: 'Jaraguá do Sul', estado: 'SC', tipo: 'casa', condicao: 'usado', status: 'disponivel', finalidade: 'venda', condicoes_comerciais: { aceita_financiamento: true } };
+  const mk = (cod, f, bairro) => ({ ...base, codigo: cod, bairro, valores: { venda: Math.round(P * f) } });
+  const lista = [mk('A1', 0.99, 'Centro'), mk('A2', 0.98, 'Centro'), mk('A3', 0.97, 'Centro'), mk('B1', 0.92, 'Vila Nova'), mk('C1', 1.05, 'Centro')];
+  const rec = M.recomendar(cfg, r, lista);
+  assert.ok(rec.filter((x) => x.bairro === 'Centro').length <= 2);
+  assert.ok(rec.some((x) => x.codigo === 'B1'));
+  const so = M.recomendar(cfg, r, [mk('A1', 0.99, 'Centro'), mk('A2', 0.98, 'Centro'), mk('A3', 0.97, 'Centro')]);
+  assert.equal(so.length, 3, 'estoque só no mesmo bairro: completa até 3');
+});
