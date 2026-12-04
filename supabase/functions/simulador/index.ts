@@ -186,7 +186,7 @@ async function registrar(req: Request, body: any, o: string | null) {
   const cfg = await configuracao();
   const mun = await municipio(body.cidade);
   const r = M.simularPublico(cfg, { renda, entrada }, mun, { aoVivo: true });
-  const busca = await imoveisAte(r.municipio, r.potencial > 0 ? r.potencial : 0).catch(() => ({ lista: [], consultados: 0, total: 0, falhou: true }));
+  const busca = await imoveisAte(r.municipio, r.potencial > 0 ? M.faixaCuradoria(r.potencial).teto : 0).catch(() => ({ lista: [], consultados: 0, total: 0, falhou: true }));
   const sugeridos = M.recomendar(cfg, r, busca.lista, { aoVivo: true });
   const codOrigem = String(body.imovel ?? "").toUpperCase().slice(0, 12);
   const origemImovel = codOrigem ? await imovelPorCodigo(codOrigem).catch(() => null) : null;
