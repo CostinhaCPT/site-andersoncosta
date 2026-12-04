@@ -140,6 +140,12 @@ function Hoje({ leads, aoAbrir }) {
   );
 }
 
+// Etiqueta de origem da atualização: lead que simulou no site (ou voltou por ele), com data e potencial, para o follow-up
+export function TagSimulador({ s }) {
+  const txt = `${s.retorno ? 'Voltou pelo simulador' : 'Simulou no site'} · ${dataCurta(s.ultima)}${s.potencial ? ` · ${brl(s.potencial)}` : ''}${s.total > 1 ? ` · ${s.total}x` : ''}`;
+  return <small className="adm-tag" title="Simulação de compra feita no site. Detalhes na linha do tempo.">{txt}</small>;
+}
+
 function CartaoLead({ l, etapas, aoAbrir, aoMover }) {
   const atrasada = l.proxima_acao_em && Date.parse(l.proxima_acao_em) < Date.now();
   return (
@@ -147,7 +153,8 @@ function CartaoLead({ l, etapas, aoAbrir, aoMover }) {
       <button className="adm-cartao-corpo" onClick={aoAbrir}>
         <b>{(l.funil === 'captacao' && l.titulo) || l.nome || l.titulo || 'Sem nome'} <Termo l={l} curto /></b>
         <small>{canalDe(l)} · {dataCurta(l.criado_em)}</small>
-        {l.valor ? <small>{brl(l.valor)}{l.imovel_codigo ? ` · ${l.imovel_codigo}` : ''}</small> : null}
+        {l.campos?.simulador?.ultima && <TagSimulador s={l.campos.simulador} />}
+        {l.valor ?<small>{brl(l.valor)}{l.imovel_codigo ? ` · ${l.imovel_codigo}` : ''}</small> : null}
         {(l.faixa_investimento || l.regioes?.length) && <small>{[l.faixa_investimento, (l.regioes || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</small>}
         {l.proxima_acao && <small className={atrasada ? 'adm-atrasada' : ''}>→ {l.proxima_acao}{l.proxima_acao_em ? ` · ${dataCurta(l.proxima_acao_em)}` : ''}</small>}
       </button>
