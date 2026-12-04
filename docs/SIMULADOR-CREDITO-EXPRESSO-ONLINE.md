@@ -1,5 +1,14 @@
 # Simulador de compra (Crédito Expresso Online), Fase 1
 
+## Atualização 1.1 (04/12/2026): layout novo e explicação do limite
+
+- **Layout refeito.** Desktop em duas colunas (apresentação e cartão das etapas), celular com o cartão no topo depois de começar. Campo de valor com R$ fixo e milhar automático, entrada em três opções claras, botão de voltar no cartão, resultado em painel (potencial, "o que define o seu limite", imóveis, conversa e escolhas).
+- **Erro de layout corrigido.** A página usava a classe `.sim`, que o site já usa na calculadora do imóvel (grade de 4 colunas): no computador o conteúdo ficava espremido numa coluna estreita. Agora o prefixo é `cx-`.
+- **Topo pulando ao rolar (site inteiro).** O topo encolhia ao passar de 40 px; encolher mudava a altura da página, a rolagem voltava para baixo do limite e o topo crescia de novo, sem parar. Agora há histerese: encolhe acima de 90 px e só volta abaixo de 10 px (`components/Topo.js`).
+- **Regra de negócio explicada (motor 1.1.1).** Renda de R$ 15.000 com R$ 50.000 de entrada dá R$ 250.000, e renda de R$ 7.000 com a mesma entrada dá R$ 262.396. Não é erro de cálculo: nos bancos o financiamento cobre até 80% do imóvel, então R$ 50.000 sustentam no máximo R$ 250.000, mesmo com renda alta; com R$ 7.000, a pessoa se enquadra no MCMV Faixa 3, que financia até 90% com SAC. O resultado agora mostra as duas contas (pela renda e pela entrada), destaca a que limita e diz quanto de entrada seria preciso para usar toda a renda (ex.: R$ 121.946 para chegar a R$ 609.727).
+- **Arredondamento.** A entrada exibida passou a ser potencial menos financiamento (antes podia aparecer R$ 50.001).
+- Paridade com o PRO V4.6 refeita depois da mudança: 12.385 comparações, 0 diferenças. Função: 14 PASS. Página: 57 PASS (2 ajustes de teste, sem defeito na página).
+
 Versão 1.0, 04/12/2026. Branch `simulador` (não publicada). Referência: Briefing mestre v1.0 de 04/12/2026.
 
 ## 1. O que a Fase 1 entrega
