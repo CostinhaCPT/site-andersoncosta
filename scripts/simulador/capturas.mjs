@@ -13,7 +13,7 @@ async function mockRegistro(body) {
   const mr = (await (await fetch(`${B}/api-financeira/v1/municipios?ibge=${body.cidade?.ibge || 4208906}`)).json()).dados;
   const r = M.simularPublico(cfg, { renda: body.renda, entrada: body.entrada }, Array.isArray(mr) ? mr[0] : mr);
   let lista = [];
-  if (r.potencial > 0) lista = (await (await fetch(`${B}/api-imoveis/v1/imoveis?cidade=jaragua-do-sul&finalidade=venda&disponibilidade=disponivel&preco_max=${r.potencial}&ordenar=preco_desc&por_pagina=50&pagina=1`)).json()).dados || [];
+  if (r.potencial > 0) lista = (await (await fetch(`${B}/api-imoveis/v1/imoveis?cidade=jaragua-do-sul&finalidade=venda&disponibilidade=disponivel&preco_max=${M.faixaCuradoria(r.potencial).teto}&ordenar=preco_desc&por_pagina=50&pagina=1`)).json()).dados || [];
   const imoveis = M.recomendar(cfg, r, lista);
   let origem = null;
   if (body.imovel) { const p = (await (await fetch(`${B}/api-imoveis/v1/imoveis/${body.imovel}`)).json()).dados; if (p) origem = M.cenarioDoImovel(cfg, r, p); }
