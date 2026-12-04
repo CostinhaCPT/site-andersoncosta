@@ -5,7 +5,8 @@ import { dataHora } from '@/lib/admin/ia';
 import { brl } from '@/lib/admin/crm';
 import { desenharCapa, desenharFim, desenharFoto, fichaPadrao, textosPadrao } from '@/lib/admin/arte';
 import EditorReels from './EditorReels';
-import { meta, enviarArquivo, salvarCriativo } from '@/lib/admin/estudio';
+import { meta, enviarArquivo, salvarCriativo, estudioApi } from '@/lib/admin/estudio';
+import { renderPeca } from '@/scripts/estudio-render/pecas';
 
 const TIPOS = { carrossel: ['Carrossel', 1080, 1440], post: ['Post', 1080, 1440], story: ['Story', 1080, 1920], reel: ['Reels (vídeo pronto)', 1080, 1920] };
 const STATUS = { rascunho: 'Rascunho', agendado: 'Agendado', aguardando: 'Esperando você postar', publicando: 'Publicando', publicado: 'Publicado', erro: 'Erro', arquivado: 'Arquivado' };
@@ -75,7 +76,7 @@ function Criar({ conectado, aoSalvar, aoReels }) {
   const vazio = { rotulo: '', titulo: '', ambientes: '', localizacao: '', linha1: 'Entre em contato', linha2: 'e saiba mais.', legenda: '', palavra_chave: '', resposta_dm: '' };
   const [txt, setTxt] = useState(vazio);
   const [mostrarPreco, setMostrarPreco] = useState(true);
-  const [modo, setModo] = useState('assistido');
+  const [modo, setModo] = useState('automatico');
   const [redes, setRedes] = useState(['instagram']);
   const [quando, setQuando] = useState('');
   const [previas, setPrevias] = useState([]);
@@ -116,7 +117,7 @@ function Criar({ conectado, aoSalvar, aoReels }) {
   const salvar = async (agora) => {
     if (!im) return;
     if (tipo === 'reel' && !video) { setMsg('Escolha o vídeo, ou monte no Editor de Reels.'); return; }
-    if (agora && modo === 'automatico' && !conectado) { setMsg('Para postar sozinho a Meta precisa estar conectada. Use "Com música" e poste pelo app.'); return; }
+    if (agora && !conectado) { setMsg('Para publicar agora a Meta precisa estar conectada.'); return; }
     if (!agora && !quando) { setMsg('Escolha dia e hora, ou poste agora.'); return; }
     setOcupado('salvando'); setMsg('');
     try {
@@ -129,7 +130,7 @@ function Criar({ conectado, aoSalvar, aoReels }) {
       }
       const c = await salvarCriativo({ id, cod, tipo, titulo: `${txt.rotulo} ${txt.titulo}`.trim() || im.titulo, arquivos, legenda: txt.legenda, redes, modo, agora, quando,
         palavra_chave: txt.palavra_chave, resposta_dm: txt.resposta_dm, dados: { rotulo: txt.rotulo, titulo: txt.titulo, ambientes: txt.ambientes, localizacao: txt.localizacao } });
-      setMsg(agora ? (modo === 'assistido' ? 'Pronto. Abrindo a tela de postagem…' : 'Publicado.') : modo === 'assistido' ? 'Agendado. No horário o app te avisa para postar com música.' : 'Agendado. Sai sozinho no horário.');
+      setMsg(agora ? 'Publicado.' : 'Agendado. Sai sozinho no horário.');
       setTimeout(() => aoSalvar(c), 700);
     } catch (e) { setMsg('Não deu certo: ' + e.message); }
     setOcupado('');
@@ -192,8 +193,8 @@ function Criar({ conectado, aoSalvar, aoReels }) {
           <div className="adm-bloco">
             <h2>Como publicar</h2>
             <div className="adm-checks">
-              <label className="adm-check"><input type="radio" checked={modo === 'assistido'} onChange={() => setModo('assistido')} /> Com música (o app te avisa e você posta pelo Instagram)</label>
-              <label className="adm-check"><input type="radio" checked={modo === 'automatico'} onChange={() => setModo('automatico')} /> Sem música (posta sozinho)</label>
+              <label className="adm-check"><input type="radio" checked={modo === 'automatico'} onChange={() => setModo('automatico')} /> Posta sozinho no horário</label>
+              <label className="adm-check"><input type="radio" checked={modo === 'assistido'} onChange={() => setModo('assistido')} /> Posta sozinho e me lembra de pôr música no Instagram</label>
             </div>
             {modo === 'automatico' && tipo !== 'story' && tipo !== 'reel' && (
               <div className="adm-checks">
@@ -204,12 +205,12 @@ function Criar({ conectado, aoSalvar, aoReels }) {
             <label className="adm-campo"><span>Agendar para</span><input type="datetime-local" value={quando} onChange={(e) => setQuando(e.target.value)} /></label>
             <div className="adm-wa-acoes">
               <button className="adm-btn adm-primario" disabled={!!ocupado} onClick={() => salvar(false)}>{ocupado === 'salvando' ? 'Salvando…' : 'Aprovar e agendar'}</button>
-              <button className="adm-btn" disabled={!!ocupado} onClick={() => salvar(true)}>{modo === 'assistido' ? 'Postar agora' : 'Publicar agora'}</button>
+              <button className="adm-btn" disabled={!!ocupado} onClick={() => salvar(true)}>Publicar agora</button>
               {previas.length > 0 && <button className="adm-link" onClick={baixar}>Baixar imagens</button>}
             </div>
             <p className="adm-sub">{modo === 'assistido'
-              ? 'A Meta não deixa programas de fora colocarem música da biblioteca do Instagram. Por isso, no horário marcado chega uma notificação: você toca, salva as imagens, copia a legenda e escolhe a música no Instagram. Leva menos de 1 minuto.'
-              : 'Aprovar é o seu OK: nada vai ao ar sem ele. Horários que costumam funcionar: 12h, 18h30 e 21h.'}</p>
+              ? 'A Meta não deixa programas de fora colocarem música da biblioteca do Instagram. O post sai no horário mesmo assim, sem esperar você, e chega uma notificação para pôr a música pelo app, se quiser.'
+              : 'Sai sozinho no horário. Antes de publicar o sistema confere se a arte está pronta e se o imóvel ainda está disponível.'}</p>
             {msg && <p className="adm-msg">{msg}</p>}
           </div>
         )}
@@ -286,25 +287,45 @@ function Calendario({ conexao, aoPostar }) {
     } catch (e) { setMsg(e.message); }
     carregar();
   };
+  const pendentes = (lista || []).filter((c) => c.dados?.render && !c.dados?.renderizado && ['rascunho', 'agendado'].includes(c.status)).length;
+  // Gera aqui mesmo, no navegador, as artes que o gerador automático ainda não fez
+  const gerarArtes = async () => {
+    setMsg('Gerando artes…');
+    try {
+      const { fila } = await estudioApi({ acao: 'fila' });
+      let ok = 0;
+      for (const x of fila || []) {
+        try {
+          const imgs = await renderPeca(x.render, x.imovel);
+          for (let n = 0; n < imgs.length; n++) await estudioApi({ acao: 'imagem', id: x.id, n: n + 1, imagem: imgs[n] });
+          await estudioApi({ acao: 'concluir', id: x.id, total: imgs.length });
+          ok++; setMsg(`Gerando artes… ${ok} de ${fila.length}`);
+        } catch (e) { await estudioApi({ acao: 'falha', id: x.id, mensagem: e.message }).catch(() => {}); }
+      }
+      setMsg(`${ok} arte(s) pronta(s) e na agenda.`);
+    } catch (e) { setMsg(e.message); }
+    carregar();
+  };
   if (!lista) return <p className="adm-sub">Carregando…</p>;
   if (anuncioDe) return <NovoAnuncio criativo={anuncioDe} aoFechar={() => setAnuncioDe(null)} />;
   return (
     <div>
+      {pendentes > 0 && <p className="adm-sub">{pendentes} peça(s) com arte na fila (o gerador roda sozinho 3 vezes por dia). <button className="adm-link" onClick={gerarArtes}>Gerar agora</button></p>}
       {msg && <p className="adm-msg">{msg}</p>}
       {!lista.length ? <p className="adm-sub">Nenhuma peça ainda. Comece em "Criar peça".</p> : (
         <ul className="adm-lista adm-pecas">{lista.map((c) => (
           <li key={c.id} className="adm-fila">
             {c.arquivos?.[0] && (c.arquivos[0].tipo === 'video' ? <div className="adm-peca-mini">▶</div> : <img className="adm-peca-mini" src={c.arquivos[0].url} alt="" style={{ cursor: 'pointer' }} onClick={() => setAberta(aberta === c.id ? null : c.id)} />)}
             <div>
-              <b>{c.imovel_codigo} · {TIPOS[c.tipo]?.[0]}</b> <span className={`adm-tag ${c.status === 'erro' ? 't-bloq' : c.status === 'publicado' ? 't-voce' : c.status === 'aguardando' ? 't-alerta' : ''}`}>{STATUS[c.status]}</span>{c.modo === 'assistido' && <span className="adm-tag">com música</span>}
-              <small>{c.status === 'publicado' ? `Publicado ${dataHora(c.publicado_em)}` : c.agendado_para ? `Agendado para ${dataHora(c.agendado_para)}` : 'Sem data'} · {c.modo === 'assistido' ? 'você posta pelo app' : (c.redes || []).join(' e ')}{c.palavra_chave ? ` · palavra ${c.palavra_chave}` : ''}</small>
+              <b>{c.imovel_codigo} · {TIPOS[c.tipo]?.[0]}</b> <span className={`adm-tag ${c.status === 'erro' ? 't-bloq' : c.status === 'publicado' ? 't-voce' : c.status === 'aguardando' ? 't-alerta' : ''}`}>{STATUS[c.status]}</span>{c.modo === 'assistido' && <span className="adm-tag">lembrar música</span>}
+              <small>{c.status === 'publicado' ? `Publicado ${dataHora(c.publicado_em)}` : c.agendado_para ? `Agendado para ${dataHora(c.agendado_para)}` : 'Sem data'} · {(c.redes || []).join(' e ')}{c.dados?.render && !c.dados?.renderizado ? ' · arte na fila' : ''}{c.palavra_chave ? ` · palavra ${c.palavra_chave}` : ''}</small>
               {c.metricas && Object.keys(c.metricas).length > 0 && <small>Alcance {c.metricas.reach ?? 0} · visualizações {c.metricas.views ?? 0} · curtidas {c.metricas.likes ?? 0} · envios {c.metricas.shares ?? 0} · salvos {c.metricas.saved ?? 0}</small>}
               {c.erro && <small className="adm-erro">{c.erro}</small>}
               {aberta === c.id && (<><Pecas arquivos={c.arquivos} />{c.legenda && <p className="adm-legenda-previa">{c.legenda}</p>}</>)}
               <div className="adm-wa-acoes">
                 <button className="adm-link" onClick={() => setAberta(aberta === c.id ? null : c.id)}>{aberta === c.id ? 'Fechar peça' : `Ver peça${(c.arquivos || []).length > 1 ? ` (${c.arquivos.length} telas)` : ''}`}</button>
-                {(c.modo === 'assistido' ? ['rascunho', 'agendado', 'aguardando', 'erro'] : []).includes(c.status) && <button className="adm-link" onClick={() => aoPostar(c)}>Postar agora</button>}
-                {c.modo !== 'assistido' && ['rascunho', 'agendado', 'erro'].includes(c.status) && conexao?.conectado && <button className="adm-link" onClick={() => acao(c, 'publicar')}>Publicar agora</button>}
+                {c.status === 'aguardando' && <button className="adm-link" onClick={() => aoPostar(c)}>Postar pelo app</button>}
+                {['rascunho', 'agendado', 'erro', 'aguardando'].includes(c.status) && (c.arquivos || []).length > 0 && conexao?.conectado && <button className="adm-link" onClick={() => acao(c, 'publicar')}>Publicar agora</button>}
                 {c.status === 'agendado' && <button className="adm-link" onClick={() => acao(c, 'pausar')}>Tirar da agenda</button>}
                 {c.ig_permalink && <a className="adm-link" href={c.ig_permalink} target="_blank" rel="noopener">Ver no Instagram</a>}
                 {c.tipo !== 'reel' && c.tipo !== 'story' && conexao?.anuncios && <button className="adm-link" onClick={() => setAnuncioDe(c)}>Virar anúncio</button>}
