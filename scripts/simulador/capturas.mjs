@@ -15,10 +15,13 @@ async function mockRegistro(body) {
   let lista = [];
   if (r.potencial > 0) lista = (await (await fetch(`${B}/api-imoveis/v1/imoveis?cidade=jaragua-do-sul&finalidade=venda&disponibilidade=disponivel&preco_max=${M.faixaCuradoria(r.potencial).teto}&ordenar=preco_desc&por_pagina=50&pagina=1`)).json()).dados || [];
   const imoveis = M.recomendar(cfg, r, lista);
+  const porTipo = {};
+  for (const g of ['casa', 'apartamento']) { const l = lista.filter((p) => M.GRUPO_TIPO[p.tipo] === g); if (l.length) porTipo[g] = M.recomendar(cfg, r, l); }
+  const filtro = porTipo.casa?.length && porTipo.apartamento?.length ? porTipo : null;
   let origem = null;
   if (body.imovel) { const p = (await (await fetch(`${B}/api-imoveis/v1/imoveis/${body.imovel}`)).json()).dados; if (p) origem = M.cenarioDoImovel(cfg, r, p); }
   const { _perfil, ...pub } = r;
-  return { id: crypto.randomUUID(), chave: 'x'.repeat(32), ...pub, cidade_informada: 'Jaraguá do Sul/SC', imoveis, imovel_origem: origem, catalogo: { consultados: lista.length } };
+  return { id: crypto.randomUUID(), chave: 'x'.repeat(32), ...pub, cidade_informada: 'Jaraguá do Sul/SC', imoveis, imoveis_por_tipo: filtro, imovel_origem: origem, catalogo: { consultados: lista.length } };
 }
 const [OUT = '/tmp/cx', L = '390', RENDA = '15.000', ENT = '50.000', IMOVEL = ''] = process.argv.slice(2);
 await mkdir(OUT, { recursive: true });
