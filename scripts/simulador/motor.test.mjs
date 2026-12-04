@@ -71,24 +71,48 @@ test('FGTS e subsídio nunca são presumidos', () => {
   assert.equal(c.subInformado, 0);
 });
 
-test('recomendação: só imóvel real, disponível, residencial, com financiamento não recusado e que cabe', () => {
+test('curadoria: só imóvel real, disponível, residencial, com financiamento não recusado, na faixa de -10% a +15%', () => {
   const r = M.simularPublico(cfg, { renda: 9000, entrada: 60000 }, MUN_API);
+  const P = r.potencial;
+  const { piso, teto } = M.faixaCuradoria(P);
   const base = { cidade: 'Jaraguá do Sul', estado: 'SC', tipo: 'casa', condicao: 'usado', status: 'disponivel', finalidade: 'venda', condicoes_comerciais: { aceita_financiamento: true } };
+  const v = (f) => Math.round(P * f);
   const lista = [
-    { ...base, codigo: 'A', valores: { venda: 300000 } },
-    { ...base, codigo: 'B', valores: { venda: 380000 } },
-    { ...base, codigo: 'C', valores: { venda: 320000 }, condicoes_comerciais: { aceita_financiamento: false } },
-    { ...base, codigo: 'D', valores: { venda: 310000 }, status: 'vendido' },
-    { ...base, codigo: 'E', valores: { venda: 250000 }, tipo: 'terreno' },
-    { ...base, codigo: 'F', valores: { venda: 5000000 } },
-    { ...base, codigo: 'G', valores: { venda: 290000 }, condicoes_comerciais: { aceita_financiamento: null } },
+    { ...base, codigo: 'A', valores: { venda: v(0.98) } },
+    { ...base, codigo: 'B', valores: { venda: v(1.08) } },
+    { ...base, codigo: 'C', valores: { venda: v(0.95) }, condicoes_comerciais: { aceita_financiamento: false } },
+    { ...base, codigo: 'D', valores: { venda: v(0.97) }, status: 'vendido' },
+    { ...base, codigo: 'E', valores: { venda: v(0.9) }, tipo: 'terreno' },
+    { ...base, codigo: 'F', valores: { venda: v(1.3) } },
+    { ...base, codigo: 'G', valores: { venda: v(0.93) }, condicoes_comerciais: { aceita_financiamento: null } },
+    { ...base, codigo: 'H', valores: { venda: v(0.6) } },
+    { ...base, codigo: 'I', valores: { venda: v(0.5) } },
   ];
   const rec = M.recomendar(cfg, r, lista);
   const cods = rec.map((x) => x.codigo);
-  for (const proibido of ['C', 'D', 'E', 'F']) assert.ok(!cods.includes(proibido), proibido);
-  assert.ok(rec.length <= 2);
-  if (rec.length === 2) assert.ok(rec[1].preco >= rec[0].preco);
-  assert.ok(!rec.some((x) => x.financiamento_a_confirmar) || rec.every((x) => x.codigo === 'G' || !x.financiamento_a_confirmar));
+  for (const proibido of ['C', 'D', 'E', 'F', 'I']) assert.ok(!cods.includes(proibido), proibido);
+  assert.ok(rec.length >= 3 && rec.length <= 5, String(rec.length));
+  for (const x of rec) {
+    if (x.papel === 'folga') assert.ok(x.preco < piso);
+    else assert.ok(x.preco >= piso && x.preco <= teto, x.codigo);
+    if (x.preco > P) { assert.equal(x.papel, 'negociar'); assert.ok(x.complemento > 0); }
+  }
+  assert.equal(rec.find((x) => x.codigo === 'B')?.papel, 'negociar');
+  assert.ok(!cods.includes('H'), 'com 3 na faixa, não desce abaixo dela');
+  const curta = M.recomendar(cfg, r, lista.filter((x) => x.codigo !== 'G'));
+  assert.equal(curta.length, 3);
+  assert.equal(curta.find((x) => x.codigo === 'H')?.papel, 'folga', 'estoque curto: completa até 3 com o que cabe abaixo da faixa');
+});
+
+test('curadoria: no máximo 5 imóveis e no máximo 2 acima do potencial quando há opções dentro', () => {
+  const r = M.simularPublico(cfg, { renda: 9000, entrada: 60000 }, MUN_API);
+  const P = r.potencial;
+  const base = { cidade: 'Jaraguá do Sul', estado: 'SC', tipo: 'casa', condicao: 'usado', status: 'disponivel', finalidade: 'venda', condicoes_comerciais: { aceita_financiamento: true } };
+  const lista = [0.91, 0.93, 0.95, 0.97, 0.99, 1.02, 1.05, 1.1, 1.14].map((f, i) => ({ ...base, codigo: 'X' + i, valores: { venda: Math.round(P * f) } }));
+  const rec = M.recomendar(cfg, r, lista);
+  assert.equal(rec.length, 5);
+  assert.equal(rec.filter((x) => x.papel === 'negociar').length, 2);
+  assert.ok(rec.filter((x) => x.papel === 'potencial').every((x) => x.preco <= P));
 });
 
 test('imóvel de origem acima da capacidade mostra o complemento sem dizer que é compatível', () => {
