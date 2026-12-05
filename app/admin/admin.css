@@ -531,7 +531,8 @@
 @media (max-width: 560px) { .cur-cards { grid-template-columns: 1fr; } .cur-foto { height: 140px; } }
 
 /* Ficha do cliente em 3 colunas (AC CRM 2.0) */
-.adm-conteudo .adm-pagina.ficha { max-width: 1480px; }
+/* "ficha" sozinho colide com a ficha técnica do site (globals.css), por isso ficha-negocio */
+.adm-conteudo .adm-pagina.ficha-negocio { max-width: 1480px; }
 .ficha-grade { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; margin-top: 8px; }
 .ficha-esq { flex: 1 1 280px; max-width: 340px; min-width: 0; }
 .ficha-meio { flex: 999 1 440px; min-width: 0; }
@@ -543,7 +544,7 @@
 .ficha-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ficha-chips > span { font-size: .74rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--papel); border: 1px solid var(--linha); }
 .ficha-chips .adm-termo { border: 0; }
-.ficha-atalhos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ficha-atalhos { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ficha-atalhos a, .ficha-atalhos button { min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--linha); border-radius: 10px; background: #fff; color: var(--texto); font: 600 .78rem var(--corpo); text-decoration: none; cursor: pointer; }
 .ficha-atalhos a.zap { background: var(--whats); border-color: var(--whats); color: #fff; }
 .ficha-prox { background: var(--preto); color: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
