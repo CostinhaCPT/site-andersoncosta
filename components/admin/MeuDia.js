@@ -272,7 +272,7 @@ function Conversa({ c, aoAbrir, aoDevolver, compacta }) {
   if (compacta) return (
     <div className="dia-mini">
       <div className="dia-txt"><b>{c.lead?.nome || fone(c.lead?.whatsapp) || 'Sem nome'}</b><small>{haQuanto(c.ultima)}</small></div>
-      <div className="dia-acoes"><button className="adm-link" onClick={() => aoAbrir?.(c.id)}>Abrir</button><button className="adm-link" onClick={() => aoDevolver(c.id)}>Devolver à Lu</button></div>
+      <div className="dia-acoes"><button className="adm-link" onClick={() => aoAbrir?.(c.id)}>Abrir</button>{c.lu_pode !== false && <button className="adm-link" onClick={() => aoDevolver(c.id)}>Devolver à Lu</button>}</div>
     </div>
   );
   return (
@@ -283,7 +283,7 @@ function Conversa({ c, aoAbrir, aoDevolver, compacta }) {
       </div>
       <div className="dia-acoes">
         <button className="adm-btn adm-primario" onClick={() => aoAbrir?.(c.id)}>Abrir conversa</button>
-        <button className="adm-btn" onClick={() => aoDevolver(c.id)}>Devolver à Lu</button>
+        {c.lu_pode !== false && <button className="adm-btn" onClick={() => aoDevolver(c.id)}>Devolver à Lu</button>}
       </div>
     </div>
   );
