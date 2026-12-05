@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CamposExtras } from './Contatos';
 import { sb, urlPublica, caminhoDaUrl, BUCKET } from '@/lib/admin/cliente';
 import { STATUS, TIPOS, CIDADES, REF_CIDADE, grupo, gerarSlug, videoEmbed } from '@/lib/admin/opcoes';
@@ -159,6 +159,8 @@ export default function Editor({ imovel, todos, aoFechar }) {
         <label className="adm-check"><input type="checkbox" checked={!!f.destaque} onChange={set('destaque')} /> Mostrar entre os destaques da home</label>
       </Bloco>
 
+      {f.campos?.parceria && <Parceria c={f.campos} codigo={f.codigo_parceiro} />}
+
       <Bloco titulo="Fotos" ajuda="A primeira foto é a capa. Arraste na ordem com as setas. As fotos são reduzidas e recebem sua marca d'água antes de subir.">
         <Fotos codigo={f.codigo} fotos={f.fotos} mudar={(fotos) => { setMudou(true); setF((x) => ({ ...x, fotos })); }} />
       </Bloco>
@@ -235,6 +237,41 @@ export default function Editor({ imovel, todos, aoFechar }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// Dados do parceiro (Domus): só aparecem aqui no admin, nunca no site
+const simNao = (v) => (v === true ? 'Sim' : v === false ? 'Não' : 'Não informado');
+const NOME_AREA = { private_area: 'Privativa', built_area: 'Construída', total_area: 'Total', useful_area: 'Útil', ground_total_area: 'Terreno' };
+function Parceria({ c, codigo }) {
+  const a = c.agenciador;
+  const areas = Object.entries(c.areas_domus || {});
+  const quando = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
+  return (
+    <Bloco titulo={`Parceria ${c.parceria}`} ajuda="Dados da ficha do parceiro, atualizados 3 vezes por dia. Ficam só no admin, o site não mostra.">
+      <div className="adm-parceria">
+        <div className="adm-parceria-quem">
+          <span className="adm-sub">Agenciador</span>
+          {a ? <><b>{a.nome}</b><small>{a.creci ? `CRECI ${a.creci}` : 'CRECI não informado'}{a.email ? ` · ${a.email}` : ''}</small></> : <b>Não informado</b>}
+          <div className="adm-parceria-acoes">
+            {a?.whatsapp && <a className="adm-btn adm-zap-btn" href={`https://wa.me/${a.whatsapp.length <= 11 ? '55' + a.whatsapp : a.whatsapp}?text=${encodeURIComponent(`Oi, ${a.nome.split(' ')[0]}! Aqui é o Anderson Costa. Sobre o imóvel ref. ${codigo || ''} da Domus:`)}`} target="_blank" rel="noopener">WhatsApp</a>}
+            {c.link_domus && <a className="adm-link" href={c.link_domus} target="_blank" rel="noopener">Ver na Domus ↗</a>}
+          </div>
+        </div>
+        <dl className="adm-parceria-ficha">
+          <dt>Referência</dt><dd>{codigo || c.ref_domus || '-'}</dd>
+          {areas.map(([k, v]) => <Fragment key={k}><dt>Área {NOME_AREA[k] || k}</dt><dd>{String(v).replace('.', ',')} m²</dd></Fragment>)}
+          <dt>Mobília</dt><dd>{c.mobiliado || 'Não informado'}</dd>
+          <dt>Situação</dt><dd>{c.situacao || 'Não informado'}</dd>
+          <dt>Já tem financiamento</dt><dd>{simNao(c.ja_financiado)}</dd>
+          <dt>Aceita Minha Casa, Minha Vida</dt><dd>{simNao(c.mcmv || null)}</dd>
+          <dt>Escriturado</dt><dd>{simNao(c.escriturado)}</dd>
+          <dt>Fotos</dt><dd>{c.fotos_drive ? 'Do Drive, sem marca' : c.fotos_seladas ? 'Da Domus, com o seu selo' : 'Aguardando'}</dd>
+          {c.publicado_auto && <><dt>Publicado sozinho</dt><dd>{quando(c.publicado_auto)}</dd></>}
+          {c.auto_publicar && <><dt>Publicação</dt><dd>Entra no site quando textos e fotos ficarem prontos</dd></>}
+        </dl>
+      </div>
+    </Bloco>
   );
 }
 
