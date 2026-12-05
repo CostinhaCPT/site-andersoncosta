@@ -226,7 +226,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
   const irPara = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const vencida = f.proximaEm && new Date(deLocal(f.proximaEm)) < new Date();
   return (
-    <section className="adm-pagina adm-editor ficha">
+    <section className="adm-pagina adm-editor ficha-negocio">
       <button className="adm-link" onClick={() => aoFechar(mudou)}>← Voltar ao pipeline</button>
       <div className="ficha-grade">
         <aside className="ficha-esq">
