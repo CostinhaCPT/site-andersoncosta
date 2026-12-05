@@ -276,7 +276,7 @@ async function fila() {
       .is("concluida_em", null).order("vence_em", { nullsFirst: false }).limit(300),
     sb.from("visitas").select("id, lead_id, imovel_codigo, inicio, status, leads(id, nome, whatsapp)").in("status", ["confirmada", "solicitada"])
       .gte("inicio", new Date(agora - 3 * 36e5).toISOString()).lte("inicio", new Date(Math.max(fimDia, agora + 7 * 864e5)).toISOString()).order("inicio"),
-    sb.from("conversas").select("id, lead_id, atualizado_em, resumo, leads(id, nome, whatsapp, etapa)").eq("status", "anderson").order("atualizado_em"),
+    sb.from("conversas").select("id, lead_id, atualizado_em, resumo, canal, leads(id, nome, whatsapp, etapa)").eq("status", "anderson").order("atualizado_em"),
     sb.from("leads").select("id, nome, whatsapp, etapa, ultima_atividade, atualizado_em, imovel_codigo").in("etapa", ["qualificado", "visita_agendada", "proposta"])
       .lt("ultima_atividade", new Date(agora - 2 * 864e5).toISOString()).limit(20),
   ]);
@@ -307,10 +307,13 @@ async function fila() {
   const perguntas = [...grupos.values()].sort((a, b) => b.itens.length - a.itens.length || String(a.desde).localeCompare(String(b.desde)));
   // Conversas paradas com você: a do cliente esperando resposta primeiro
   const conversas: any[] = [];
-  for (const c of (cs ?? []) as any[]) {
+  // Número do Anderson: contatos pessoais (conhecido) não entram na fila; nome vem do contato quando não há lead
+  const waC = new Map((((await sb.from("wa_contatos").select("conversa_id, nome, telefone, status, lu_pode").in("conversa_id", ((cs ?? []) as any[]).map((x) => x.id))).data ?? []) as any[]).map((w) => [w.conversa_id, w]));
+  for (const c of ((cs ?? []) as any[]).filter((x) => waC.get(x.id)?.status !== "conhecido")) {
     const { data: um } = await sb.from("mensagens").select("papel, criado_em, conteudo").eq("conversa_id", c.id).in("papel", ["usuario", "assistente", "anderson"]).order("criado_em", { ascending: false }).limit(1);
     const u = um?.[0];
-    conversas.push({ tipo: "conversa", id: c.id, lead: lead(c.leads), esperando: u?.papel === "usuario", ultima: u?.criado_em ?? c.atualizado_em, trecho: String(u?.conteudo ?? c.resumo ?? "").replace(/\s+/g, " ").slice(0, 140) });
+    const w = waC.get(c.id);
+    conversas.push({ tipo: "conversa", id: c.id, canal: c.canal, lu_pode: c.canal !== "whatsapp-anderson" || !!w?.lu_pode, lead: lead(c.leads) ?? (w ? { id: null, nome: w.nome ?? null, whatsapp: w.telefone ?? null } : null), esperando: u?.papel === "usuario", ultima: u?.criado_em ?? c.atualizado_em, trecho: String(u?.conteudo ?? c.resumo ?? "").replace(/\s+/g, " ").slice(0, 140) });
   }
   conversas.sort((a, b) => Number(b.esperando) - Number(a.esperando) || String(a.ultima).localeCompare(String(b.ultima)));
   const esfriando = ((ls ?? []) as any[]).map((l) => ({ tipo: "lead", id: l.id, lead: lead(l), etapa: l.etapa, ultima: l.ultima_atividade, imovel: l.imovel_codigo }));
