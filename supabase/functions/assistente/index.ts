@@ -219,14 +219,15 @@ async function textosCuradoria(lead: any, ims: any[], hist: string) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: await modelo(), max_tokens: 900, tools: [ferramenta], tool_choice: { type: "tool", name: "textos" },
-      system: "Voce escreve para o corretor Anderson Costa (Jaragua do Sul). Portugues do Brasil, tom proximo, frases curtas, sem travessao, sem emoji, sem listas com marcadores. So pontos positivos dos imoveis, nunca defeitos. Nunca fale de credito, aprovacao ou se cabe no bolso. Use so o que esta nos dados. Escreva o preco completo, por exemplo R$ 350.000.",
+      model: await modelo(), max_tokens: 900, tools: [ferramenta], tool_choice: { type: "auto" }, // "tool"/"any" não é aceito por todos os modelos
+      system: "Responda somente chamando a ferramenta textos. Voce escreve para o corretor Anderson Costa (Jaragua do Sul). Portugues do Brasil, tom proximo, frases curtas, sem travessao, sem emoji, sem listas com marcadores. So pontos positivos dos imoveis, nunca defeitos. Nunca fale de credito, aprovacao ou se cabe no bolso. Use so o que esta nos dados. Escreva o preco completo, por exemplo R$ 350.000.",
       messages: [{ role: "user", content: `Cliente: ${lead.nome ?? "cliente"}\nO que buscou: ${String(lead.perfil ?? "")} ${(lead.regioes ?? []).join(", ")}\nImoveis escolhidos:\n${lista}\n\nUltimas mensagens da conversa:\n${hist}` }],
     }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error("IA indisponivel: " + String(j?.error?.message ?? r.status));
-  const t = j.content?.find((b: any) => b.type === "tool_use")?.input ?? {};
+  const t = saidaFerramenta(j, "textos");
+  if (!t.mensagem_lu) throw new Error("IA indisponivel: resposta sem os textos da curadoria");
   return { lu: semTravessao(String(t.mensagem_lu ?? "")).trim(), anderson: semTravessao(String(t.mensagem_anderson ?? "")).trim() };
 }
 
@@ -460,6 +461,15 @@ async function tick() {
   return feito;
 }
 
+// Lê a saída da ferramenta; se o modelo respondeu em texto, aceita um JSON no texto
+function saidaFerramenta(j: any, nome: string): Record<string, any> {
+  const uso = j?.content?.find((b: any) => b.type === "tool_use" && (!b.name || b.name === nome));
+  if (uso?.input) return uso.input;
+  const txt = (j?.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
+  const m = txt.match(/\{[\s\S]*\}/);
+  try { return m ? JSON.parse(m[0]) : {}; } catch { return {}; }
+}
+
 // ------------------------------------------------------------------ mensagens do Anderson para a Lu
 let MODELO = Deno.env.get("CLAUDE_MODEL") ?? "";
 async function modelo() {
@@ -481,14 +491,15 @@ async function redigirResposta(pedido: string, resposta: string, historico: stri
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: await modelo(), max_tokens: 700, tools: [ferramenta], tool_choice: { type: "tool", name: "resposta" },
-      system: "Você é a Lu, assistente do corretor Anderson Costa (Jaraguá do Sul). Um cliente perguntou algo que não estava na ficha; o Anderson respondeu para você. Escreva a mensagem para o cliente usando só o que o Anderson disse, sem inventar nada. Português do Brasil, tom próximo, frases curtas, sem travessão, sem emoji, sem listas. Fale do imóvel pelo lado positivo e leve para a conversa ou visita com o Anderson.",
+      model: await modelo(), max_tokens: 700, tools: [ferramenta], tool_choice: { type: "auto" }, // "tool"/"any" não é aceito por todos os modelos
+      system: "Responda somente chamando a ferramenta resposta. Você é a Lu, assistente do corretor Anderson Costa (Jaraguá do Sul). Um cliente perguntou algo que não estava na ficha; o Anderson respondeu para você. Escreva a mensagem para o cliente usando só o que o Anderson disse, sem inventar nada. Português do Brasil, tom próximo, frases curtas, sem travessão, sem emoji, sem listas. Fale do imóvel pelo lado positivo e leve para a conversa ou visita com o Anderson.",
       messages: [{ role: "user", content: `Cliente: ${nome}\nImóvel: ${codigo ?? "não identificado"}\nO que o cliente queria saber: ${pedido}\nResposta do Anderson: ${resposta}\n\nÚltimas mensagens da conversa:\n${historico}` }],
     }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error("IA indisponível: " + String(j?.error?.message ?? r.status));
-  const t = j.content?.find((b: any) => b.type === "tool_use")?.input ?? {};
+  const t = saidaFerramenta(j, "resposta");
+  if (!t.mensagem) throw new Error("IA indisponível: resposta sem a mensagem");
   return { mensagem: semTravessao(String(t.mensagem ?? "")).trim(), fato: semTravessao(String(t.fato ?? "")).trim(), titulo_fato: String(t.titulo_fato ?? "").trim() };
 }
 async function pendenciasHoje() {
