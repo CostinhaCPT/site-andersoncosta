@@ -20,7 +20,13 @@ const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(),
 const inicioDia = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
 export default function Whatsapp({ abrirId, aoAbrir, aoAbrirNegocio }) {
-  const [sub, setSub] = useState(abrirId ? 'conversas' : 'meu');
+  const [sub, setSub] = useState(abrirId ? null : 'meu');
+  // Pedido do Meu dia: cada conversa abre na aba do canal dela (número do Anderson ou Lu)
+  useEffect(() => {
+    if (!abrirId) return;
+    sb().from('conversas').select('canal').eq('id', abrirId).maybeSingle()
+      .then(({ data }) => setSub(data?.canal === 'whatsapp-anderson' ? 'meu' : 'conversas'));
+  }, [abrirId]);
   const [api, setApi] = useState(null);
   const [uso, setUso] = useState(null);
   useEffect(() => {
@@ -44,7 +50,8 @@ export default function Whatsapp({ abrirId, aoAbrir, aoAbrirNegocio }) {
           <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>
         ))}
       </div>
-      {sub === 'meu' && <WhatsMeuNumero aoAbrirNegocio={aoAbrirNegocio} />}
+      {!sub && <p className="adm-sub">Abrindo a conversa…</p>}
+      {sub === 'meu' && <WhatsMeuNumero aoAbrirNegocio={aoAbrirNegocio} abrirConversaId={abrirId} aoAbrir={aoAbrir} />}
       {sub === 'conversas' && <Conversas api={api} abrirId={abrirId} aoAbrir={aoAbrir} />}
       {sub === 'followup' && <Followup api={api} />}
       {sub === 'travas' && <Travas />}
@@ -62,7 +69,14 @@ function Conversas({ api, abrirId, aoAbrir }) {
       .then(({ data }) => setLista(data || []));
   }, []);
   useEffect(() => { carregar(); const t = setInterval(carregar, 20000); return () => clearInterval(t); }, [carregar]);
-  useEffect(() => { if (abrirId && lista) { const c = lista.find((x) => x.id === abrirId); if (c) setAberta(c); aoAbrir?.(); } }, [abrirId, lista]);
+  useEffect(() => {
+    if (!abrirId || !lista) return;
+    const c = lista.find((x) => x.id === abrirId);
+    if (c) { setAberta(c); aoAbrir?.(); return; }
+    // fora das 100 mais recentes: busca a conversa direto
+    sb().from('conversas').select('id,status,atualizado_em,lead_id,contexto,leads(nome,whatsapp,nao_contatar,etapa,termometro_faixa)').eq('id', abrirId).maybeSingle()
+      .then(({ data }) => { if (data) setAberta(data); aoAbrir?.(); });
+  }, [abrirId, lista]);
   if (aberta) return <Conversa c={aberta} api={api} aoVoltar={() => { setAberta(null); carregar(); }} />;
   if (!lista) return <p className="adm-sub">Carregando…</p>;
   if (!lista.length) return <p className="adm-sub">Nenhuma conversa no WhatsApp ainda. Quando o número oficial estiver ligado, elas aparecem aqui.</p>;

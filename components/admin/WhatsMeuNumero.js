@@ -28,7 +28,7 @@ const ORIGEM = (o) => {
 const nomeDe = (c) => c.nome || c.leads?.nome || fone(c.telefone) || c.telefone;
 const telLink = (t) => `https://wa.me/${t}`;
 
-export default function WhatsMeuNumero({ aoAbrirNegocio }) {
+export default function WhatsMeuNumero({ aoAbrirNegocio, abrirConversaId, aoAbrir }) {
   const [lista, setLista] = useState(null);
   const [filtro, setFiltro] = useState('todos');
   const [aberto, setAberto] = useState(null);
@@ -56,6 +56,17 @@ export default function WhatsMeuNumero({ aoAbrirNegocio }) {
     setAberto((a) => (a?.telefone === telefone ? { ...a, ...campos } : a));
     return true;
   };
+
+  // Pedido do Meu dia: abre o contato dono da conversa, mesmo fora da lista carregada
+  useEffect(() => {
+    if (!abrirConversaId || !lista) return;
+    const c = lista.find((x) => x.conversa_id === abrirConversaId);
+    if (c) { setAberto(c); aoAbrir?.(); return; }
+    sb().from('wa_contatos')
+      .select('telefone,nome,status,lu_pode,motivo,origem,lead_id,conversa_id,ultima_entrada,ultima_resposta_anderson,nao_lidas,atualizado_em,leads(nome,etapa)')
+      .eq('conversa_id', abrirConversaId).maybeSingle()
+      .then(({ data }) => { if (data) setAberto(data); else setErro('Não achei essa conversa no seu número.'); aoAbrir?.(); });
+  }, [abrirConversaId, lista]);
 
   const mudarModo = async (modo) => {
     const { error } = await sb().from('wa_config').update({ modo, atualizado_em: new Date().toISOString() }).eq('id', 1);
