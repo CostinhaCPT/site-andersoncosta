@@ -23,7 +23,7 @@ export default function Imoveis() {
 
   const vistos = useMemo(() => (lista || [])
     .filter((i) => filtro === 'todos' || (filtro === 'ativos' ? ['disponivel', 'reservado', 'rascunho'].includes(i.status) : i.status === filtro))
-    .filter((i) => !busca || `${i.codigo} ${i.titulo} ${i.bairro}`.toLowerCase().includes(busca.toLowerCase())), [lista, filtro, busca]);
+    .filter((i) => !busca || `${i.codigo} ${i.codigo_parceiro || ''} ${i.titulo} ${i.bairro} ${i.campos?.agenciador?.nome || ''}`.toLowerCase().includes(busca.toLowerCase())), [lista, filtro, busca]);
 
   if (editando) {
     return <Editor imovel={editando} todos={lista || []} aoFechar={(mudou) => { setEditando(null); if (mudou) carregar(); }} />;
@@ -44,7 +44,7 @@ export default function Imoveis() {
         <button className="adm-btn adm-primario" onClick={novo} disabled={!lista}>+ Novo imóvel</button>
       </div>
       <div className="adm-filtros">
-        <input type="search" placeholder="Buscar por código, título ou bairro" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <input type="search" placeholder="Buscar por código, título, bairro ou agenciador" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
           <option value="ativos">No site e rascunhos</option>
           {STATUS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
@@ -60,7 +60,7 @@ export default function Imoveis() {
                 <span className="adm-mini" style={{ backgroundImage: i.fotos?.[0] ? `url(${miniatura(i.fotos[0])})` : 'none' }} />
                 <span className="adm-info">
                   <b>{i.titulo || 'Sem título'}</b>
-                  <small>{i.codigo} · {rotulo(TIPOS, i.tipo)} · {i.bairro || 'sem bairro'} · {i.preco ? brl(Number(i.preco)) : 'sem preço'}</small>
+                  <small>{i.codigo} · {rotulo(TIPOS, i.tipo)} · {i.bairro || 'sem bairro'} · {i.preco ? brl(Number(i.preco)) : 'sem preço'}{i.campos?.agenciador?.nome ? ` · agenciado por ${i.campos.agenciador.nome}` : ''}</small>
                 </span>
                 <span className={`adm-status s-${i.status}`}>{rotulo(STATUS, i.status)}</span>
               </button>
