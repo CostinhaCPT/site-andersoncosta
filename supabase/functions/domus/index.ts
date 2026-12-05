@@ -2,6 +2,8 @@
 // Lê o sitemap e os dados de cada imóvel, cria os novos no CRM (como rascunho, até ganharem as fotos limpas do Drive)
 // e mantém preço e disponibilidade em dia. Imóvel que sai do site da Domus vira "vendido" e o Anderson é avisado.
 // Nunca mexe nos textos, fotos e status que o Anderson editou. Credencial: token do relógio (config.cron) ou admin.
+// Dez/2026: guarda o agenciador e a ficha completa da Domus (só no admin) e publica sozinho o imóvel novo
+// depois que a IA escreve os textos e as fotos ficam prontas (do Drive, sem marca; ou seladas, se o Drive não trouxer em 24 h).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { decode, Image } from "https://deno.land/x/imagescript@1.3.0/mod.ts";
 
@@ -55,6 +57,11 @@ function mapear(d: any) {
   const caracteristicas = [...(d.characteristics ?? []), ...(d.condo_characteristics ?? [])].map((c: any) => String(c.title ?? "").trim()).filter(Boolean);
   const destaques = [...new Set(caracteristicas.map((c) => c.charAt(0).toUpperCase() + c.slice(1)))].slice(0, 8);
   const fotosDomus = (d.images_extra ?? []).map((i: any) => i.file_url?.large).filter(Boolean);
+  // Quem agenciou na Domus: fica só no admin (a coluna campos não é pública) para combinar visita e tirar dúvida
+  const u = d.user ?? {};
+  const nomeProprio = (t: string) => String(t || "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).trim();
+  const agenciador = u.name ? { nome: nomeProprio(u.name), creci: u.creci ?? null, whatsapp: String(u.cellphone || u.phone || "").replace(/\D/g, "") || null, email: u.email ?? null } : null;
+  const areasDomus = Object.fromEntries(Object.entries(areas).map(([k, a]: [string, any]) => [a?.name ?? k, numero(a?.value)]).filter(([, x]) => x));
   return {
     codigo: PREFIXO + ref,
     codigo_parceiro: ref,
@@ -66,6 +73,7 @@ function mapear(d: any) {
     preco: numero(d.price),
     area, terreno, quartos, suites, banheiros, vagas,
     condominio: numero(d.condominium_price),
+    iptu: numero(d.territorial_tax_price),
     // A Domus só marca quando aceita; ausência é "não informado" (null), nunca "não aceita"
     aceita_permuta: d.is_exchangeable ? true : null,
     aceita_financiamento: d.is_financeable ? true : null,
@@ -75,6 +83,8 @@ function mapear(d: any) {
       parceria: "Domus", split_pct: 15, ref_domus: ref, link_domus: `${BASE}/imovel/${d.url}`,
       situacao: d.situation ?? null, sol: d.solar_position ?? null, descricao_domus: limparHtml(d.description).slice(0, 6000),
       fotos_domus: fotosDomus, mobiliado: d.furniture ?? null, atualizado_domus: d.updated_at_timestamp ?? null,
+      agenciador, areas_domus: areasDomus, ja_financiado: d.has_finance === true, mcmv: d.is_financeable_mcmv === true,
+      escriturado: d.is_deeded ?? null, esquina: d.is_corner ?? null, taxas: numero(d.taxes_price),
     },
   };
 }
@@ -97,7 +107,7 @@ async function sincronizar(opcoes: { limite?: number } = {}) {
     lidos.push(...lote.filter(Boolean));
   }
   const ativos = lidos.filter((d) => d.transaction === "VENDA" && d.status === "Disponível" && d.is_published !== false);
-  const { data: atuais } = await sb.from("imoveis").select("id,codigo,status,preco,campos").eq("origem", "domus");
+  const { data: atuais } = await sb.from("imoveis").select("id,codigo,status,preco,campos,area,terreno,banheiros,condominio,iptu").eq("origem", "domus");
   const porCodigo = new Map((atuais ?? []).map((x: any) => [x.codigo, x]));
   const res = { lidos: lidos.length, novos: 0, preco_mudou: 0, saiu: 0, voltou: 0, erros: [] as string[] };
   const avisos: string[] = [];
@@ -106,12 +116,15 @@ async function sincronizar(opcoes: { limite?: number } = {}) {
     const novo = mapear(d);
     const atual: any = porCodigo.get(novo.codigo);
     if (!atual) {
-      const { error } = await sb.from("imoveis").insert({ ...novo, status: "rascunho" });
+      // entra como rascunho e vai ao ar sozinho quando textos e fotos ficarem prontos (publicarProntos)
+      const { error } = await sb.from("imoveis").insert({ ...novo, status: "rascunho", campos: { ...novo.campos, auto_publicar: true } });
       if (error) res.erros.push(`${novo.codigo}: ${error.message}`); else res.novos++;
       continue;
     }
     porCodigo.delete(novo.codigo);
     const upd: Record<string, unknown> = { campos: { ...(atual.campos ?? {}), ...novo.campos }, atualizado_em: new Date().toISOString() };
+    // completa só o que está vazio na ficha; o que o Anderson preencheu fica como está
+    for (const k of ["area", "terreno", "banheiros", "condominio", "iptu"] as const) if (atual[k] == null && (novo as any)[k] != null) upd[k] = (novo as any)[k];
     if (novo.preco && Number(atual.preco) !== novo.preco) {
       upd.preco = novo.preco; res.preco_mudou++;
       avisos.push(`${novo.codigo}: preço de ${Number(atual.preco).toLocaleString("pt-BR")} para ${novo.preco.toLocaleString("pt-BR")}`);
@@ -132,6 +145,7 @@ async function sincronizar(opcoes: { limite?: number } = {}) {
     await sb.from("notificacoes").insert({ titulo: "Domus: mudanças nos imóveis parceiros", corpo: avisos.slice(0, 4).join(" · ") + (avisos.length > 4 ? ` e mais ${avisos.length - 4}` : ""), url: "/admin/?aba=imoveis", chave: `domus-${new Date().toISOString().slice(0, 10)}` }).then(() => {}, () => {});
   }
   await sb.from("config").upsert({ chave: "domus", valor: { ultima: new Date().toISOString(), ...res, avisos: avisos.slice(0, 30) } });
+  if (!opcoes.limite) Object.assign(res, { publicacao: await publicarProntos() });
   return res;
 }
 
@@ -170,17 +184,19 @@ const FERRAMENTA = {
 };
 const limpar = (s: unknown) => String(s ?? "").replace(/[ \t]*[—–][ \t]*/g, ", ").replace(/!/g, ".").trim();
 /** Escreve os textos dos imóveis da Domus que ainda não têm texto próprio (preço mínimo opcional). */
-async function redigir(qtd = 6, minimo = 0) {
+async function redigir(qtd = 6, minimo = 0, codigos: string[] = []) {
   let q = sb.from("imoveis").select("id,codigo,tipo,bairro,cidade,preco,area,terreno,quartos,suites,banheiros,vagas,condominio,aceita_financiamento,aceita_permuta,destaques,campos")
     .eq("origem", "domus").neq("status", "vendido").order("preco", { ascending: false }).limit(400);
   if (minimo) q = q.gte("preco", minimo);
+  if (codigos.length) q = q.in("codigo", codigos);
   const { data: todos, error: erroLista } = await q;
   if (erroLista) throw new Error(erroLista.message);
   const lista = (todos ?? []).filter((x: any) => !x.campos?.textos_ia).slice(0, qtd);
   const feitos: string[] = [], falhas: string[] = [];
   await Promise.all((lista ?? []).map(async (im: any) => {
     const ficha = { tipo: im.tipo, bairro: im.bairro, cidade: im.cidade, area_m2: im.area, terreno_m2: im.terreno, quartos: im.quartos, suites: im.suites, banheiros: im.banheiros, vagas: im.vagas,
-      condominio: im.condominio, financiamento: im.aceita_financiamento ? "aceita" : "não informado no anúncio (não diga que não aceita)", permuta: im.aceita_permuta ? "aceita" : "não informado no anúncio (não diga que não aceita)", caracteristicas: (im.destaques ?? []).join("; "), situacao: im.campos?.situacao, sol: im.campos?.sol };
+      condominio: im.condominio, financiamento: im.aceita_financiamento ? "aceita" : "não informado no anúncio (não diga que não aceita)", permuta: im.aceita_permuta ? "aceita" : "não informado no anúncio (não diga que não aceita)", caracteristicas: (im.destaques ?? []).join("; "), situacao: im.campos?.situacao, sol: im.campos?.sol,
+      mobilia: im.campos?.mobiliado ?? undefined, escriturado: im.campos?.escriturado ?? undefined, aceita_mcmv: im.campos?.mcmv ? "sim" : undefined };
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST", headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: await modelo(), max_tokens: 1500, system: REGRAS + "\n\nResponda somente chamando a ferramenta textos_imovel.", tools: [FERRAMENTA], tool_choice: { type: "auto" },
@@ -349,6 +365,35 @@ async function conferirAgendados(body: Record<string, any>) {
   return { conferidos: porImovel.size, resultado: res };
 }
 
+// ------------------------------------------------------------------ publicação automática dos imóveis novos
+// Vai ao ar quando: a IA já escreveu os textos, não sobrou foto com a marca da Domus e
+// (as fotos limpas do Drive chegaram, ou passaram 24 h sem pasta no Drive e as fotos estão seladas com a marca do Anderson).
+// Quando o Drive trouxer as fotos depois, a função drive troca a galeria sozinha.
+const ESPERA_DRIVE_H = 24;
+async function publicarProntos() {
+  const { data } = await sb.from("imoveis").select("id,codigo,titulo,fotos,campos,criado_em").eq("origem", "domus").eq("status", "rascunho").limit(60);
+  const fila = (data ?? []).filter((x: any) => x.campos?.auto_publicar);
+  const semTexto = fila.filter((x: any) => !x.campos?.textos_ia).map((x: any) => x.codigo);
+  let redigidos: string[] = [];
+  if (semTexto.length) redigidos = (await redigir(6, 0, semTexto.slice(0, 6))).redigidos;
+  const { data: atual } = fila.length ? await sb.from("imoveis").select("id,codigo,titulo,fotos,campos,criado_em,status").in("id", fila.map((x: any) => x.id)) : { data: [] };
+  const publicados: string[] = [], esperando: string[] = [];
+  for (const x of (atual ?? []) as any[]) {
+    const fotos = (x.fotos ?? []) as string[];
+    const fotosProntas = fotos.length > 0 && !fotos.some(ehDomus);
+    const doDrive = !!x.campos?.fotos_drive;
+    const passou = Date.now() - Date.parse(x.criado_em) > ESPERA_DRIVE_H * 3600_000;
+    if (x.status !== "rascunho" || !x.campos?.textos_ia || !fotosProntas || !(doDrive || passou)) { esperando.push(x.codigo); continue; }
+    const campos = { ...x.campos, auto_publicar: false, publicado_auto: new Date().toISOString(), fotos_origem: doDrive ? "drive" : "seladas" };
+    const { error } = await sb.from("imoveis").update({ status: "disponivel", campos, atualizado_em: new Date().toISOString() }).eq("id", x.id).eq("status", "rascunho");
+    if (!error) publicados.push(`${x.codigo}${doDrive ? "" : " (fotos com selo, sem pasta no Drive)"}`);
+  }
+  if (publicados.length) {
+    await sb.from("notificacoes").insert({ titulo: `Domus: ${publicados.length} imóve${publicados.length > 1 ? "is" : "l"} novo${publicados.length > 1 ? "s" : ""} no site`, corpo: publicados.slice(0, 5).join(" · ") + (publicados.length > 5 ? ` e mais ${publicados.length - 5}` : "") + ". Textos escritos pela IA; revise e oculte se quiser.", url: "/admin/?aba=imoveis", chave: `domus-pub-${publicados.join(",").slice(0, 60)}` }).then(() => {}, () => {});
+  }
+  return { publicados, esperando, redigidos };
+}
+
 async function autorizado(req: Request, body: Record<string, any>) {
   const { data } = await sb.from("config").select("valor").eq("chave", "cron").maybeSingle();
   if (data?.valor?.token && body.token === data.valor.token) return true;
@@ -367,7 +412,8 @@ Deno.serve(async (req) => {
   try {
     if (body.acao === "selar") return json(await selar(body.codigo, Number(body.max ?? 30)));
     if (body.acao === "conferir") return json(await conferirAgendados(body));
-    if (body.acao === "redigir") return json(await redigir(Number(body.qtd ?? 6), Number(body.minimo ?? 0)));
+    if (body.acao === "redigir") return json(await redigir(Number(body.qtd ?? 6), Number(body.minimo ?? 0), Array.isArray(body.codigos) ? body.codigos.map(String) : []));
+    if (body.acao === "publicar") return json(await publicarProntos());
     return json(await sincronizar({ limite: body.limite }));
   }
   catch (e) { console.error(e); return json({ erro: (e as Error).message }, 200); }
