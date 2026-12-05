@@ -370,6 +370,48 @@ async function conferirAgendados(body: Record<string, any>) {
 // (as fotos limpas do Drive chegaram, ou passaram 24 h sem pasta no Drive e as fotos estão seladas com a marca do Anderson).
 // Quando o Drive trouxer as fotos depois, a função drive troca a galeria sozinha.
 const ESPERA_DRIVE_H = 24;
+
+// ---- Impressão digital das fotos (dHash 256 bits) para achar imóvel duplicado (mesmo imóvel anunciado duas vezes)
+const lum = (c: number) => 0.299 * ((c >>> 24) & 255) + 0.587 * ((c >>> 16) & 255) + 0.114 * ((c >>> 8) & 255);
+async function dhashUrl(u: string): Promise<string | null> {
+  try {
+    const url = u.startsWith("/") ? `https://andersoncostaimoveis.com.br${u}` : u.replace(/(\/imoveis\/domus\/[^/]+\/s\d+)\.jpg/, "$1-p.jpg");
+    const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } });
+    if (!r.ok) return null;
+    const img = ((await decode(new Uint8Array(await r.arrayBuffer()))) as Image).resize(17, 16);
+    let hex = "";
+    for (let y = 1; y <= 16; y++) {
+      let n = 0;
+      for (let x = 1; x <= 16; x++) { n = (n << 1) | (lum(img.getPixelAt(x + 1, y)) > lum(img.getPixelAt(x, y)) ? 1 : 0); if (x % 4 === 0) { hex += n.toString(16); n = 0; } }
+    }
+    return hex;
+  } catch { return null; }
+}
+const POP = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+const distancia = (a: string, b: string) => { let d = 0; for (let i = 0; i < 64; i++) d += POP[parseInt(a[i], 16) ^ parseInt(b[i], 16)]; return d; };
+async function hashesDe(fotos: string[]) { return (await Promise.all(fotos.slice(0, 3).map(dhashUrl))).filter(Boolean) as string[]; }
+/** Calcula a impressão das fotos de quem ainda não tem (lotes pequenos, chamado pelo relógio). */
+async function marcarHashes(qtd = 12) {
+  const { data } = await sb.from("imoveis").select("id,codigo,fotos,campos").neq("status", "vendido").is("campos->dhash", null).limit(qtd);
+  let feitos = 0;
+  for (const x of (data ?? []) as any[]) {
+    const h = await hashesDe(x.fotos ?? []);
+    await sb.from("imoveis").update({ campos: { ...(x.campos ?? {}), dhash: h } }).eq("id", x.id);
+    feitos++;
+  }
+  return { feitos };
+}
+/** Procura outro imóvel no ar com 2 ou mais fotos praticamente iguais. */
+async function duplicadoDe(id: string, hs: string[]) {
+  if (hs.length < 2) return null;
+  const { data } = await sb.from("imoveis").select("id,codigo,campos").in("status", ["disponivel", "reservado", "oculto"]).neq("id", id).not("campos->dhash", "is", null);
+  for (const o of (data ?? []) as any[]) {
+    const oh = (o.campos?.dhash ?? []) as string[];
+    const iguais = hs.filter((h) => oh.some((k) => k.length === 64 && distancia(h, k) <= 20)).length;
+    if (iguais >= 2) return o.codigo as string;
+  }
+  return null;
+}
 async function publicarProntos() {
   const { data } = await sb.from("imoveis").select("id,codigo,titulo,fotos,campos,criado_em").eq("origem", "domus").eq("status", "rascunho").limit(60);
   const fila = (data ?? []).filter((x: any) => x.campos?.auto_publicar);
@@ -377,13 +419,22 @@ async function publicarProntos() {
   let redigidos: string[] = [];
   if (semTexto.length) redigidos = (await redigir(6, 0, semTexto.slice(0, 6))).redigidos;
   const { data: atual } = fila.length ? await sb.from("imoveis").select("id,codigo,titulo,fotos,campos,criado_em,status").in("id", fila.map((x: any) => x.id)) : { data: [] };
-  const publicados: string[] = [], esperando: string[] = [];
+  const publicados: string[] = [], esperando: string[] = [], duplicados: string[] = [];
   for (const x of (atual ?? []) as any[]) {
     const fotos = (x.fotos ?? []) as string[];
     const fotosProntas = fotos.length > 0 && !fotos.some(ehDomus);
     const doDrive = !!x.campos?.fotos_drive;
     const passou = Date.now() - Date.parse(x.criado_em) > ESPERA_DRIVE_H * 3600_000;
     if (x.status !== "rascunho" || !x.campos?.textos_ia || !fotosProntas || !(doDrive || passou)) { esperando.push(x.codigo); continue; }
+    // nunca publica duplicado: se as fotos batem com outro imóvel, fica em rascunho e o Anderson é avisado
+    const hs = await hashesDe(fotos);
+    const dup = await duplicadoDe(x.id, hs);
+    if (dup) {
+      await sb.from("imoveis").update({ campos: { ...x.campos, dhash: hs, auto_publicar: false, duplicado_de: dup } }).eq("id", x.id);
+      duplicados.push(`${x.codigo} = ${dup}`);
+      continue;
+    }
+    x.campos = { ...x.campos, dhash: hs };
     const campos = { ...x.campos, auto_publicar: false, publicado_auto: new Date().toISOString(), fotos_origem: doDrive ? "drive" : "seladas" };
     const { error } = await sb.from("imoveis").update({ status: "disponivel", campos, atualizado_em: new Date().toISOString() }).eq("id", x.id).eq("status", "rascunho");
     if (!error) publicados.push(`${x.codigo}${doDrive ? "" : " (fotos com selo, sem pasta no Drive)"}`);
@@ -391,7 +442,10 @@ async function publicarProntos() {
   if (publicados.length) {
     await sb.from("notificacoes").insert({ titulo: `Domus: ${publicados.length} imóve${publicados.length > 1 ? "is" : "l"} novo${publicados.length > 1 ? "s" : ""} no site`, corpo: publicados.slice(0, 5).join(" · ") + (publicados.length > 5 ? ` e mais ${publicados.length - 5}` : "") + ". Textos escritos pela IA; revise e oculte se quiser.", url: "/admin/?aba=imoveis", chave: `domus-pub-${publicados.join(",").slice(0, 60)}` }).then(() => {}, () => {});
   }
-  return { publicados, esperando, redigidos };
+  if (duplicados.length) {
+    await sb.from("notificacoes").insert({ titulo: "Domus: imóvel repetido não publicado", corpo: duplicados.join(" · ") + ". As fotos são as mesmas de um imóvel que já está no admin; ficou em rascunho.", url: "/admin/?aba=imoveis", chave: `domus-dup-${duplicados.join(",").slice(0, 60)}` }).then(() => {}, () => {});
+  }
+  return { publicados, esperando, redigidos, duplicados };
 }
 
 async function autorizado(req: Request, body: Record<string, any>) {
@@ -414,6 +468,7 @@ Deno.serve(async (req) => {
     if (body.acao === "conferir") return json(await conferirAgendados(body));
     if (body.acao === "redigir") return json(await redigir(Number(body.qtd ?? 6), Number(body.minimo ?? 0), Array.isArray(body.codigos) ? body.codigos.map(String) : []));
     if (body.acao === "publicar") return json(await publicarProntos());
+    if (body.acao === "hashes") return json(await marcarHashes(Number(body.qtd ?? 12)));
     return json(await sincronizar({ limite: body.limite }));
   }
   catch (e) { console.error(e); return json({ erro: (e as Error).message }, 200); }
