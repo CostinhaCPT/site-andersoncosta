@@ -1,0 +1,17 @@
+# Decisões (o porquê de cada escolha)
+
+Formato: data, decisão, motivo. A mais nova em cima.
+
+## Dezembro de 2026
+- **05/12 Fotos sem marca d'água no site.** Domus e Rafael Sartori são parceiros e autorizaram. Preferência: fotos limpas do Drive; sem pasta no Drive em 24 h, usa as da Domus com a marca removida (modelo LaMa) e ajuste de luz e cor. Selo do Anderson só nos imóveis próprios já publicados assim.
+- **05/12 Nunca duplicar imóvel.** Impressão digital de 3 fotos por imóvel; duplicado fica em rascunho e avisa. AC-0027 é a mesma casa que DM-600 (DM-600 oculto).
+- **05/12 Domus publica sozinha.** Entra como rascunho, IA escreve, fotos prontas, checa duplicado e vai ao ar com aviso no admin. Sincroniza 3 vezes ao dia.
+- **05/12 Agenciador da Domus só no admin.** Nome, CRECI, WhatsApp e e-mail ficam em `campos` (não público). O site nunca cita parceiro nem corretor.
+- **05/12 Construtor de páginas.** O desenho completo (camadas, propriedades por elemento, edição direta, desfazer, resultados) ainda não existe; o que está no ar desde 30/11 é o construtor por blocos com modelos premium. Construir o editor em 3 entregas, limitado às cores, fontes e espaçamentos da marca.
+- **04/12 Lu manda fotos e lê a ficha completa.** Nunca dizer que não consegue mandar foto. Fotos em WebP (imóveis AC) não vão pelo WhatsApp: manda o link da galeria.
+- **04/12 Meu dia.** Contatos pessoais ("Conhecido") do número do Anderson não entram na fila; cada conversa abre na aba do canal dela.
+- **04/12 IA: `tool_choice` sempre `auto`** e pedir no system para responder pela ferramenta (o modelo atual recusa `tool`/`any`).
+
+## Novembro de 2026
+- **Simulador**: curadoria de 3 a 5 imóveis entre 10% abaixo e 15% acima do potencial, no máximo 2 por bairro; imóvel na troca aparece como cenário separado; validação de WhatsApp e e-mail ao vivo.
+- **Google Ads segurado** até a estratégia estar madura.
