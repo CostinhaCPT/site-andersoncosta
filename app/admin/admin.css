@@ -441,6 +441,8 @@
 .dia-dec.atrasada { border-left-color: #b5442c; background: #fff6f3; }
 .dia-dec-corpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .dia-dec-corpo small { color: var(--texto-2); overflow-wrap: anywhere; }
+.dia-dec-corpo small.adm-erro { color: #b5442c; }
+.dia-dec-texto { width: 100%; margin-top: 8px; font: inherit; font-size: .95rem; line-height: 1.45; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; resize: vertical; }
 .dia-dec-acoes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dia-perg { border: 1px solid var(--linha); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--papel); }
 .dia-perg .dia-cod { font-size: 1rem; }
