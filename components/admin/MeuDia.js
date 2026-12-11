@@ -158,15 +158,32 @@ function Bloco({ id, titulo, sub, n, children }) {
 // Card de decisão: o contexto e a ação principal ficam no próprio card, sem abrir outra tela.
 function Decisao({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
   const visita = x.tipo === 'visita';
+  // Sugestão de resposta: a Lu escreve a mensagem a partir da conversa; o Anderson revisa e envia do WhatsApp dele.
+  const [texto, setTexto] = useState(x.texto || '');
+  const [gerando, setGerando] = useState(false);
+  const [falha, setFalha] = useState('');
+  const podeSugerir = !visita && x.tipo === 'tarefa' && !!x.lead?.whatsapp;
+  const sugerir = async () => {
+    setGerando(true); setFalha('');
+    try {
+      const r = await chamarFuncao('assistente', { acao: 'sugerir', tarefa_id: x.id });
+      if (r?.mensagem) setTexto(r.mensagem); else setFalha('A Lu não conseguiu escrever agora.');
+    } catch (e) { setFalha('A Lu não conseguiu escrever agora: ' + e.message); }
+    setGerando(false);
+  };
   return (
     <div className={`dia-dec${x.atrasada ? ' atrasada' : ''}`}>
       <div className="dia-dec-corpo">
         <b>{x.titulo}{x.alta && <span className="adm-tag t-bloq">alta</span>}</b>
         <small>{quando(x)}{x.lead?.nome ? ` · ${x.lead.nome}` : ''}{x.lead?.whatsapp ? ` · ${fone(x.lead.whatsapp)}` : ''}</small>
-        {x.texto && <p className="dia-msg">“{x.texto}”</p>}
+        {texto && <textarea className="dia-dec-texto" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem para o cliente" />}
+        {falha && <small className="adm-erro">{falha}</small>}
       </div>
       <div className="dia-dec-acoes">
-        {x.lead?.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}${x.texto ? `?text=${encodeURIComponent(x.texto)}` : ''}`} target="_blank" rel="noopener">{x.texto ? 'Enviar sugestão' : 'WhatsApp'}</a>}
+        {podeSugerir && !texto && <button className="adm-btn adm-whats" disabled={gerando} onClick={sugerir}>{gerando ? 'A Lu está escrevendo…' : 'Sugerir resposta'}</button>}
+        {x.lead?.whatsapp && (texto || !podeSugerir) && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`} target="_blank" rel="noopener">{texto ? 'Enviar pelo meu WhatsApp' : 'WhatsApp'}</a>}
+        {podeSugerir && !texto && <a className="adm-link" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">escrever eu mesmo</a>}
+        {podeSugerir && texto && !gerando && <button className="adm-link" onClick={sugerir}>outra versão</button>}
         {visita
           ? <button className="adm-btn" onClick={() => aoIr?.('agenda')}>{x.status === 'solicitada' ? 'Confirmar visita' : 'Ver agenda'}</button>
           : <button className="adm-btn" onClick={() => aoConcluir(x.id)}>Feito</button>}
