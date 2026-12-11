@@ -433,6 +433,15 @@
 .dia-txt { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dia-txt small { color: var(--texto-2); overflow-wrap: anywhere; }
 .dia-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* Decidir agora: teto de cards com a ação principal dentro do card */
+.dia-decisoes { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.dia-dec-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dia-dec-t h2 { margin: 0; font-size: 1.1rem; }
+.dia-dec { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--linha); border-left: 4px solid #1a7f4b; border-radius: 12px; background: var(--papel); }
+.dia-dec.atrasada { border-left-color: #b5442c; background: #fff6f3; }
+.dia-dec-corpo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dia-dec-corpo small { color: var(--texto-2); overflow-wrap: anywhere; }
+.dia-dec-acoes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dia-perg { border: 1px solid var(--linha); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--papel); }
 .dia-perg .dia-cod { font-size: 1rem; }
 .dia-perg ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }

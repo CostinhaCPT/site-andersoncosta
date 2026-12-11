@@ -7,7 +7,8 @@ import { rotuloEtapa } from '@/lib/admin/crm';
 
 const amanha8 = () => { const d = new Date(Date.now() + 864e5); const ymd = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); return new Date(`${ymd}T08:00:00-03:00`).toISOString(); };
 const haQuanto = (d) => { const h = Math.round((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? 'agora há pouco' : h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia${h >= 48 ? 's' : ''}`; };
-const quando = (x) => (x.atrasada ? `atrasada desde ${new Date(x.quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : hora(x.quando));
+const TETO_DECISOES = 5;
+const quando = (x) =>(x.atrasada ? `atrasada desde ${new Date(x.quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : hora(x.quando));
 
 export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar }) {
   const [f, setF] = useState(null);
@@ -41,6 +42,10 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
   const agenda = [...f.agora, ...f.hoje].filter((x) => x.quando && new Date(x.quando).toLocaleDateString('en-CA', tz) === hojeYmd)
     .sort((x, y) => String(x.quando).localeCompare(String(y.quando)));
   const atrasadas = f.agora.filter((x) => x.atrasada).length;
+  // Teto de decisões por vez: atrasadas primeiro, depois as de prioridade alta, depois por horário.
+  const decisoes = [...f.agora]
+    .sort((a, b) => (Number(!!b.atrasada) - Number(!!a.atrasada)) || (Number(!!b.alta) - Number(!!a.alta)) || String(a.quando).localeCompare(String(b.quando)))
+    .slice(0, TETO_DECISOES);
   const ir = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const kpis = [
     ['dia-agora', 'Para agora', f.agora.length, atrasadas ? `${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : 'nada atrasado'],
@@ -60,6 +65,16 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
       </div>
       <div className="dia-barra"><span style={{ width: `${pct}%` }} /></div>
       {erro && <p className="adm-erro">{erro}</p>}
+
+      {decisoes.length > 0 && (
+        <div className="dia-decisoes">
+          <div className="dia-dec-t">
+            <h2>Decidir agora</h2>
+            <span className="adm-sub">{decisoes.length} de {f.agora.length} · o resto fica na fila abaixo</span>
+          </div>
+          {decisoes.map((x) => <Decisao key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
+        </div>
+      )}
 
       <div className="dia-kpis">
         {kpis.map(([id, t, n, sub], i) => (
@@ -136,6 +151,31 @@ function Bloco({ id, titulo, sub, n, children }) {
       <h2>{titulo} <span className="adm-badge">{n}</span></h2>
       {sub && <p className="adm-sub">{sub}</p>}
       <div className="dia-lista">{children}</div>
+    </div>
+  );
+}
+
+// Card de decisão: o contexto e a ação principal ficam no próprio card, sem abrir outra tela.
+function Decisao({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
+  const visita = x.tipo === 'visita';
+  return (
+    <div className={`dia-dec${x.atrasada ? ' atrasada' : ''}`}>
+      <div className="dia-dec-corpo">
+        <b>{x.titulo}{x.alta && <span className="adm-tag t-bloq">alta</span>}</b>
+        <small>{quando(x)}{x.lead?.nome ? ` · ${x.lead.nome}` : ''}{x.lead?.whatsapp ? ` · ${fone(x.lead.whatsapp)}` : ''}</small>
+        {x.texto && <p className="dia-msg">“{x.texto}”</p>}
+      </div>
+      <div className="dia-dec-acoes">
+        {x.lead?.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}${x.texto ? `?text=${encodeURIComponent(x.texto)}` : ''}`} target="_blank" rel="noopener">{x.texto ? 'Enviar sugestão' : 'WhatsApp'}</a>}
+        {visita
+          ? <button className="adm-btn" onClick={() => aoIr?.('agenda')}>{x.status === 'solicitada' ? 'Confirmar visita' : 'Ver agenda'}</button>
+          : <button className="adm-btn" onClick={() => aoConcluir(x.id)}>Feito</button>}
+        {!visita && <>
+          <button className="adm-link" onClick={() => aoAdiar(x.id, new Date(Date.now() + 2 * 36e5).toISOString())}>+2 h</button>
+          <button className="adm-link" onClick={() => aoAdiar(x.id, amanha8())}>amanhã 8h</button>
+        </>}
+        {x.lead?.id && <button className="adm-link" onClick={() => aoAbrirNegocio?.(x.lead.id)}>Abrir</button>}
+      </div>
     </div>
   );
 }
