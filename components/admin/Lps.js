@@ -139,7 +139,7 @@ function NovaLp({ modelo, tipo, im, aoFechar, aoCriar }) {
   const [ocupado, setOcupado] = useState('');
   const [erro, setErro] = useState('');
   useEffect(() => {
-    if (tipo === 'curadoria') sb().from('leads').select('id,nome,whatsapp,termometro,termometro_faixa').not('etapa', 'in', '(venda,perdido)').order('termometro', { ascending: false, nullsFirst: false }).limit(300).then(({ data }) => setLeads(data || []));
+    if (tipo === 'curadoria') sb().from('leads').select('id,nome,whatsapp,termometro,termometro_faixa').not('etapa', 'in', '(venda,perdido)').order('termometro', { ascending: false, nullsFirst: false }).limit(3000).then(({ data }) => setLeads(data || []));
   }, [tipo]);
 
   const criar = async (comIa) => {
@@ -179,12 +179,7 @@ function NovaLp({ modelo, tipo, im, aoFechar, aoCriar }) {
       <div className="adm-modal-caixa">
         <h2>{{ curadoria: 'Nova curadoria', imovel: 'Nova página de imóvel', captacao: 'Nova página de captação' }[modelo] || 'Nova página de campanha'}</h2>
         {tipo === 'curadoria' ? (
-          <label className="adm-campo"><span>Para qual lead</span>
-            <select value={f.lead_id} onChange={(e) => setF({ ...f, lead_id: e.target.value })}>
-              <option value="">Escolha…</option>
-              {leads.map((l) => <option key={l.id} value={l.id}>{l.nome || 'Sem nome'}{l.termometro != null ? ` · ${l.termometro}` : ''}{l.whatsapp ? ` · ${fone(l.whatsapp)}` : ''}</option>)}
-            </select>
-          </label>
+          <BuscaLead leads={leads} valor={f.lead_id} aoMudar={(id) => setF({ ...f, lead_id: id })} />
         ) : (
           <>
             <label className="adm-campo"><span>Objetivo da página</span><input placeholder="Ex.: gerar leads para casas até 900 mil na Vila Nova" value={f.objetivo} onChange={(e) => setF({ ...f, objetivo: e.target.value })} /></label>
@@ -601,6 +596,33 @@ function FotoUnica({ valor, pasta, aoMudar, rotulo }) {
         try { aoMudar(await subir(f, pasta)); setProg(''); } catch (err) { setProg(`Erro: ${err.message}`); }
       }} />
       {prog && <small>{prog}</small>}
+    </div>
+  );
+}
+
+// Escolha do lead por busca: digita nome ou telefone, aparecem até 8 resultados.
+function BuscaLead({ leads, valor, aoMudar }) {
+  const [q, setQ] = useState('');
+  const escolhido = leads.find((l) => l.id === valor);
+  const sem = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const termo = sem(q.trim());
+  const dig = q.replace(/\D/g, '');
+  const achados = termo.length < 2 ? [] : leads.filter((l) => sem(l.nome).includes(termo) || (dig.length >= 3 && String(l.whatsapp || '').includes(dig))).slice(0, 8);
+  const rotulo = (l) => `${l.nome || 'Sem nome'}${l.termometro != null ? ` · ${l.termometro}` : ''}${l.whatsapp ? ` · ${fone(l.whatsapp)}` : ''}`;
+  return (
+    <div className="adm-campo"><span>Para qual lead</span>
+      {escolhido ? (
+        <div className="lp-lead-ok"><b>{rotulo(escolhido)}</b><button type="button" className="adm-link" onClick={() => { aoMudar(''); setQ(''); }}>trocar</button></div>
+      ) : (
+        <>
+          <input autoFocus placeholder="Digite o nome ou o telefone do lead" value={q} onChange={(e) => setQ(e.target.value)} />
+          {termo.length >= 2 && (
+            <div className="lp-lead-res">
+              {achados.length ? achados.map((l) => <button type="button" key={l.id} onClick={() => aoMudar(l.id)}>{rotulo(l)}</button>) : <small className="adm-sub">Nenhum lead com esse nome ou telefone.</small>}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

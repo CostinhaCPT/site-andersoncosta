@@ -698,3 +698,9 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .cur-lead-t { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .cur-lead small { color: var(--texto-2); font-size: .82rem; }
 .cur-lead small.cur-abriu { color: #11663a; font-weight: 600; }
+.lp-lead-ok { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--preto); border-radius: 10px; background: var(--papel); }
+.lp-lead-res { display: flex; flex-direction: column; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; margin-top: 6px; max-height: 260px; overflow-y: auto; }
+.lp-lead-res button { text-align: left; padding: 10px 12px; min-height: 44px; border: 0; border-top: 1px solid var(--linha); background: #fff; font: inherit; cursor: pointer; }
+.lp-lead-res button:first-child { border-top: 0; }
+.lp-lead-res button:hover, .lp-lead-res button:focus-visible { background: var(--papel); }
+.lp-lead-res small { padding: 10px 12px; }
