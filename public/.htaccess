@@ -12,6 +12,16 @@ AddType application/manifest+json .webmanifest
   # Fotos públicas dos imóveis podem ser lidas por outros apps (ex.: PDF do Crédito Expresso). Só imagens, sem cookies.
   SetEnvIf Request_URI "^/fotos/.+\.(webp|jpe?g|png)$" FOTO_PUBLICA
   Header set Access-Control-Allow-Origin "*" env=FOTO_PUBLICA
+  # Segurança: só HTTPS, sem vazar endereço completo para outros sites, sem câmera/microfone/localização
+  Header always set Strict-Transport-Security "max-age=15552000" "expr=%{HTTPS} == 'on'"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set X-Content-Type-Options "nosniff"
+  # O admin nunca abre dentro de outro site (evita clickjacking)
+  SetEnvIf Request_URI "^/admin" AREA_ADMIN
+  Header always set X-Frame-Options "DENY" env=AREA_ADMIN
+  Header always set Content-Security-Policy "frame-ancestors 'none'" env=AREA_ADMIN
+  Header always set X-Robots-Tag "noindex, nofollow" env=AREA_ADMIN
 </IfModule>
 
 # Endereços antigos dos imóveis (com código) apontam para os novos
