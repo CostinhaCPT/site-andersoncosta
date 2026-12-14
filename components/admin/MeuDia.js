@@ -103,6 +103,8 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
             {esperando.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />)}
           </Bloco>
 
+          <Reaquecer />
+
           <Bloco titulo="Mais tarde hoje" n={f.hoje.length}>
             {f.hoje.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
           </Bloco>
@@ -141,6 +143,53 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
         </aside>
       </div>
     </section>
+  );
+}
+
+// Reaquecer: leads que pararam de responder. A Lu lê a conversa e escreve a retomada; o Anderson confere e envia do WhatsApp dele.
+function Reaquecer() {
+  const [itens, setItens] = useState(null);
+  const [gerando, setGerando] = useState(false);
+  const [msg, setMsg] = useState('');
+  const carregar = useCallback(async () => {
+    const { data } = await sb().from('reaquecer_fila').select('id, nome, telefone, canal, motivo, mensagem, toque, criado_em').eq('status', 'sugerido').order('criado_em', { ascending: true }).limit(20);
+    setItens(data || []);
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+  const gerar = async () => {
+    setGerando(true); setMsg('');
+    try { const r = await chamarFuncao('assistente', { acao: 'reaquecer_gerar', limite: 6 }); setMsg(r?.gerados ? `${r.gerados} nova${r.gerados > 1 ? 's' : ''} para revisar.` : r?.analisados ? 'Analisei, mas nenhum valia retomar agora.' : 'Nenhum lead parado para retomar agora.'); }
+    catch (e) { setMsg('Não deu para gerar: ' + e.message); }
+    setGerando(false); carregar();
+  };
+  const marcar = async (id, status) => { await sb().from('reaquecer_fila').update({ status, ...(status === 'enviado' ? { enviado_em: new Date().toISOString() } : {}) }).eq('id', id); setItens((l) => (l || []).filter((x) => x.id !== id)); };
+  if (itens === null) return null;
+  return (
+    <div className="adm-bloco" id="dia-reaq">
+      <h2>Reaquecer leads parados {itens.length > 0 && <span className="adm-badge">{itens.length}</span>}</h2>
+      <p className="adm-sub">A Lu leu cada conversa e escreveu a retomada do ponto em que parou. Confira, ajuste se quiser e envie do seu WhatsApp. Ela prepara novos toda manhã.</p>
+      <div className="dia-lista">{itens.map((x) => <ReaquecerItem key={x.id} x={x} aoMarcar={marcar} />)}</div>
+      <div className="dia-acoes"><button className="adm-link" disabled={gerando} onClick={gerar}>{gerando ? 'A Lu está lendo as conversas…' : 'Preparar mais agora'}</button>{msg && <small className="adm-sub">{msg}</small>}</div>
+    </div>
+  );
+}
+function ReaquecerItem({ x, aoMarcar }) {
+  const [texto, setTexto] = useState(x.mensagem || '');
+  const [abriu, setAbriu] = useState(false);
+  const fone = String(x.telefone || '').replace(/\D/g, '');
+  return (
+    <div className="dia-dec">
+      <div className="dia-dec-corpo">
+        <b>{x.nome || 'Lead'}{x.toque > 1 && <span className="adm-tag">{x.toque}º toque</span>}</b>
+        <small>{x.motivo}{x.canal === 'whatsapp' ? ' · veio pelo número do site' : ''}</small>
+        <textarea className="dia-dec-texto" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem de retomada" />
+      </div>
+      <div className="dia-dec-acoes">
+        {fone && <a className="adm-btn adm-whats" href={`https://wa.me/${fone}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener" onClick={() => setAbriu(true)}>Enviar pelo meu WhatsApp</a>}
+        {abriu ? <button className="adm-btn" onClick={() => aoMarcar(x.id, 'enviado')}>Enviei</button> : <button className="adm-link" onClick={() => aoMarcar(x.id, 'enviado')}>já mandei</button>}
+        <button className="adm-link" onClick={() => aoMarcar(x.id, 'pulado')}>pular</button>
+      </div>
+    </div>
   );
 }
 
