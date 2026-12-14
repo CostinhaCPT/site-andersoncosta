@@ -83,7 +83,25 @@ function KitDoDia() {
     carregar();
   };
   const encerrar = async (id) => { await sb().from('marketplace_posts').update({ status: 'encerrado', encerrado_em: new Date().toISOString() }).eq('id', id); carregar(); };
-  const fotos = Array.isArray(kit?.fotos) ? kit.fotos.filter((f) => /^https?:/.test(String(f))).slice(0, 10) : [];
+  const fotos = Array.isArray(kit?.fotos) ? kit.fotos.map((f) => String(f)).map((f) => (f.startsWith('/') ? window.location.origin + f : f)).filter((f) => /^https?:/.test(f) && !/-p\.\w+$/.test(f)).slice(0, 10) : [];
+  // Marketplace e WhatsApp lidam melhor com JPG: converte no navegador e baixa uma a uma
+  const baixarJpg = async () => {
+    setMsg('Preparando as fotos em JPG…');
+    let ok = 0;
+    for (let n = 0; n < fotos.length; n++) {
+      try {
+        const blob = await (await fetch(fotos[n], { mode: 'cors' })).blob();
+        const img = await createImageBitmap(blob);
+        const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+        cv.getContext('2d').drawImage(img, 0, 0);
+        const jpg = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9));
+        const a = document.createElement('a'); a.href = URL.createObjectURL(jpg); a.download = `${kit.codigo}-${String(n + 1).padStart(2, '0')}.jpg`;
+        document.body.appendChild(a); a.click(); a.remove(); ok++;
+        await new Promise((r) => setTimeout(r, 300));
+      } catch { /* foto de outro domínio sem permissão: fica para abrir e salvar manualmente */ }
+    }
+    setMsg(ok === fotos.length ? `${ok} fotos baixadas em JPG.` : `${ok} de ${fotos.length} baixadas. As outras abra e salve pela miniatura.`);
+  };
   const vendidos = ativos.filter((a) => a.status === 'marcar_vendido');
   return (
     <div className="mkt">
@@ -99,6 +117,7 @@ function KitDoDia() {
             <button className="adm-link" disabled={ocupado} onClick={() => carregar(true)}>pular, outro imóvel</button>
           </div>
           <div className="mkt-fotos">{fotos.map((f, n) => <a key={f} href={f} target="_blank" rel="noopener noreferrer" download style={{ backgroundImage: `url("${f}")` }} title={`Foto ${n + 1}: abrir para salvar`}><span>{n + 1}</span></a>)}</div>
+          {fotos.length > 0 && <div className="dia-acoes"><button className="adm-btn" onClick={baixarJpg}>Baixar as {fotos.length} fotos em JPG</button></div>}
           <label className="mkt-campo"><span>Título do anúncio <button className="adm-link" onClick={() => copiar(kit.titulo, 'Título')}>copiar</button></span><input readOnly value={kit.titulo} /></label>
           <label className="mkt-campo"><span>Preço</span><input readOnly value={brl(kit.preco)} /></label>
           <label className="mkt-campo"><span>Descrição (serve também de legenda no Status) <button className="adm-link" onClick={() => copiar(kit.texto, 'Descrição')}>copiar</button></span><textarea readOnly rows={12} value={kit.texto} /></label>
