@@ -1,0 +1,4 @@
+-- Controle das publicações manuais no Marketplace e no Status do WhatsApp, aviso de vendido e kit do dia.
+-- Aplicada em produção em 14/12/2026 (migrations marketplace_posts e marketplace_kit_hoje).
+-- Ver as definições completas no banco: tabela marketplace_posts, função marketplace_imovel_saiu (gatilho
+-- imoveis_marketplace_saiu) e função marketplace_kit_hoje(trocar boolean).
