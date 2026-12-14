@@ -50,10 +50,20 @@ export default function Admin() {
     const { data: sub } = c.auth.onAuthStateChange((ev, s) => { setSessao(s); if (ev === 'PASSWORD_RECOVERY') setRecuperando(true); });
     return () => sub.subscription.unsubscribe();
   }, []);
+  // Duplo fator: com o app autenticador ativo, a sessão precisa do código de 6 dígitos (aal2) antes de liberar o admin
+  const [nivel, setNivel] = useState(null);
   useEffect(() => {
-    if (!sessao) { setPermitido(null); return; }
-    sb().rpc('eh_admin').then(({ data }) => setPermitido(data === true));
+    if (!sessao) { setNivel(null); return; }
+    sb().auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+      if (data?.currentLevel === 'aal2') setNivel('ok');
+      else if (data?.nextLevel === 'aal2') setNivel('desafio');
+      else setNivel('ativar');
+    });
   }, [sessao]);
+  useEffect(() => {
+    if (!sessao || nivel !== 'ok') { setPermitido(null); return; }
+    sb().rpc('eh_admin').then(({ data }) => setPermitido(data === true));
+  }, [sessao, nivel]);
   useEffect(() => {
     if (!permitido) return;
     sb().from('visitas').select('id', { count: 'exact', head: true }).eq('status', 'solicitada')
@@ -67,6 +77,9 @@ export default function Admin() {
 
   if (sessao === undefined) return <div className="adm adm-centro">Carregando…</div>;
   if (!sessao) return <Login />;
+  if (nivel === null) return <div className="adm adm-centro">Verificando acesso…</div>;
+  if (nivel === 'desafio') return <Codigo2FA aoConcluir={() => setNivel('ok')} />;
+  if (nivel === 'ativar') return <Ativar2FA aoConcluir={() => setNivel('ok')} />;
   if (recuperando) return <NovaSenha aoConcluir={() => setRecuperando(false)} />;
   if (permitido === null) return <div className="adm adm-centro">Verificando acesso…</div>;
   if (!permitido) return (
@@ -264,6 +277,73 @@ function Login() {
         <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
         <button className="adm-btn adm-primario" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</button>
         <button type="button" className="adm-link" onClick={esqueci}>Esqueci a senha</button>
+        {msg && <p className="adm-msg">{msg}</p>}
+      </form>
+    </div>
+  );
+}
+
+// Código de 6 dígitos do app autenticador (Google Authenticator, Microsoft Authenticator, 1Password etc.)
+function Codigo2FA({ aoConcluir }) {
+  const [codigo, setCodigo] = useState('');
+  const [msg, setMsg] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const confirmar = async (e) => {
+    e.preventDefault(); setOcupado(true); setMsg('');
+    const { data: f } = await sb().auth.mfa.listFactors();
+    const fator = (f?.totp || []).find((x) => x.status === 'verified');
+    if (!fator) { setMsg('Nenhum autenticador ativo nesta conta.'); setOcupado(false); return; }
+    const { error } = await sb().auth.mfa.challengeAndVerify({ factorId: fator.id, code: codigo.replace(/\D/g, '') });
+    setOcupado(false);
+    if (error) { setMsg('Código inválido ou vencido. Confira o app e tente de novo.'); setCodigo(''); return; }
+    aoConcluir();
+  };
+  return (
+    <div className="adm adm-centro">
+      <form className="adm-login" onSubmit={confirmar}>
+        <img src="/marca/anderson-costa-horizontal-preto.svg" alt="Anderson Costa" height="26" />
+        <h1>Confirme que é você</h1>
+        <p className="adm-msg">Abra o app autenticador e digite o código de 6 dígitos do Admin Anderson Costa.</p>
+        <label>Código<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} autoFocus value={codigo} onChange={(e) => setCodigo(e.target.value)} required /></label>
+        <button className="adm-btn adm-primario" disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Entrar'}</button>
+        <button type="button" className="adm-link" onClick={() => sb().auth.signOut()}>Sair</button>
+        {msg && <p className="adm-msg">{msg}</p>}
+      </form>
+    </div>
+  );
+}
+
+// Primeiro acesso depois da mudança: cadastra o app autenticador (QR code) e confirma com o primeiro código
+function Ativar2FA({ aoConcluir }) {
+  const [fator, setFator] = useState(null);
+  const [codigo, setCodigo] = useState('');
+  const [msg, setMsg] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    (async () => {
+      const { data: f } = await sb().auth.mfa.listFactors();
+      for (const x of (f?.all || []).filter((y) => y.status !== 'verified')) await sb().auth.mfa.unenroll({ factorId: x.id });
+      const { data, error } = await sb().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Admin Anderson Costa ' + new Date().toISOString().slice(0, 10) });
+      if (error) setMsg('Não consegui gerar o QR code: ' + error.message); else setFator(data);
+    })();
+  }, []);
+  const confirmar = async (e) => {
+    e.preventDefault(); setOcupado(true); setMsg('');
+    const { error } = await sb().auth.mfa.challengeAndVerify({ factorId: fator.id, code: codigo.replace(/\D/g, '') });
+    setOcupado(false);
+    if (error) { setMsg('Código inválido. Espere o próximo código no app e tente de novo.'); setCodigo(''); return; }
+    aoConcluir();
+  };
+  return (
+    <div className="adm adm-centro">
+      <form className="adm-login" onSubmit={confirmar}>
+        <h1>Proteja o admin com o duplo fator</h1>
+        <p className="adm-msg">1. Abra o Google Authenticator (ou Microsoft Authenticator, 1Password) e toque em adicionar.<br />2. Leia o QR code abaixo.<br />3. Digite o código de 6 dígitos que aparecer.</p>
+        {fator ? <img src={fator.totp.qr_code} alt="QR code do autenticador" width="200" height="200" style={{ background: '#fff', padding: 8, margin: '0 auto' }} /> : <p>Gerando o QR code…</p>}
+        {fator && <details><summary>Não consigo ler o QR code</summary><p className="adm-msg">Digite esta chave no app: <code style={{ wordBreak: 'break-all' }}>{fator.totp.secret}</code></p></details>}
+        <label>Código<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} value={codigo} onChange={(e) => setCodigo(e.target.value)} required /></label>
+        <button className="adm-btn adm-primario" disabled={ocupado || !fator}>{ocupado ? 'Conferindo…' : 'Ativar e entrar'}</button>
+        <button type="button" className="adm-link" onClick={() => sb().auth.signOut()}>Sair</button>
         {msg && <p className="adm-msg">{msg}</p>}
       </form>
     </div>
