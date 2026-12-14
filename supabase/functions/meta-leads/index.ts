@@ -6,7 +6,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
 const sb = createClient(URL_SB, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const TOKEN = Deno.env.get("META_SOCIAL_TOKEN") ?? "";
-const APP_SECRET = Deno.env.get("WHATSAPP_APP_SECRET") ?? "";
+// Chave do app AC CRM (dono do token e do webhook de leads); cai para a antiga se ainda não existir
+const APP_SECRET = Deno.env.get("META_CRM_APP_SECRET") ?? Deno.env.get("WHATSAPP_APP_SECRET") ?? "";
 const VERIFY = Deno.env.get("WHATSAPP_VERIFY_TOKEN") ?? "";
 const G = `https://graph.facebook.com/${Deno.env.get("WHATSAPP_GRAPH_VERSION") ?? "v23.0"}`;
 const SITE = "https://andersoncostaimoveis.com.br";
@@ -26,10 +27,16 @@ async function graph(caminho: string, opcoes: { metodo?: string; params?: Record
   return j;
 }
 // Página e token da Página: os mesmos que a função "meta" guardou no cofre
-async function ids(): Promise<{ pagina: string; pagina_token: string }> {
+async function ids(fresco = false): Promise<{ pagina: string; pagina_token: string }> {
   const { data } = await sb.from("cofre").select("valor").eq("chave", "meta_ids").maybeSingle();
-  if (data?.valor?.pagina && data.valor.pagina_token) return data.valor;
-  throw new ErroMeta("Página da Meta ainda não conectada (abra o Estúdio uma vez).");
+  if (!fresco && data?.valor?.pagina && data.valor.pagina_token) return data.valor;
+  // Renova o token da Página a partir do token do usuário do sistema (mesmo formato que a função "meta" usa)
+  const r = await graph("me/accounts", { params: { fields: "id,name,access_token,instagram_business_account{id,username}", limit: "50" } });
+  const pag = (r.data ?? []).find((p: any) => p.instagram_business_account) ?? r.data?.[0];
+  if (!pag) throw new ErroMeta("Nenhuma Página liberada para o token.");
+  const valor = { ...(data?.valor ?? {}), pagina: pag.id, pagina_nome: pag.name, pagina_token: pag.access_token, ig: pag.instagram_business_account?.id ?? data?.valor?.ig, ig_usuario: pag.instagram_business_account?.username ?? data?.valor?.ig_usuario };
+  await sb.from("cofre").upsert({ chave: "meta_ids", valor });
+  return valor;
 }
 async function assinaturaValida(bruto: string, cab: string | null) {
   if (!APP_SECRET || !cab?.startsWith("sha256=")) return false;
@@ -85,7 +92,7 @@ async function formLead(v: Record<string, any>) {
   if (!lid) return;
   // A Meta pode reenviar o mesmo aviso: o aviso com chave única segura a duplicidade
   const { error: dup } = await sb.from("notificacoes").insert({ titulo: "Lead do formulário chegando", chave: `leadgen-${lid}`, tipo: "lead" });
-  if (dup) return;
+  if (dup) { const { data: ja } = await sb.from("leads").select("id").eq("origem->>leadgen_id", lid).limit(1); if (ja?.length) return; } // já processado; se falhou antes, tenta de novo
   const { pagina_token } = await ids();
   const l = await graph(lid, { token: pagina_token, params: { fields: "created_time,field_data,ad_id,ad_name,adset_name,campaign_name,form_id,is_organic" } });
   const campo = (n: string) => ((l.field_data ?? []).find((x: any) => x.name === n)?.values ?? [])[0] ?? "";
@@ -94,6 +101,9 @@ async function formLead(v: Record<string, any>) {
   if (tel.length === 10 || tel.length === 11) tel = "55" + tel;
   const rot = (k: string) => { const q = PERGUNTAS.find((x) => x.key === k); const val = String(campo(k)); return q?.options.find(([kk]) => kk === val)?.[1] ?? val; };
   const prazo = rot("prazo"), pagamento = rot("pagamento"), entrada = rot("entrada");
+  // Valores aceitos pelo CRM (leads_prazo_compra_check e leads_credito_check)
+  const prazoCrm = ({ ate_3_meses: "ate_3m", "3_a_6_meses": "3_6m", "6_a_12_meses": "6_12m", pesquisando: "pesquisando" } as Record<string, string>)[String(campo("prazo"))] ?? null;
+  const creditoCrm = ({ financiamento_fgts: "fgts_entrada", financiamento: "vai_financiar", a_vista: "a_vista", nao_sei: "nao_sabe" } as Record<string, string>)[String(campo("pagamento"))] ?? null;
   const cod = (String(l.ad_name ?? "").match(/\b(DM|AC)-\d{2,5}\b/i)?.[0] ?? "").toUpperCase() || null;
   const quente = /3 meses/.test(prazo) && !/não/i.test(entrada);
   const resumo = `Formulário Meta${cod ? " (" + cod + ")" : ""}: prazo ${prazo || "?"}, pagamento ${pagamento || "?"}, entrada ${entrada || "?"}.`;
@@ -102,9 +112,9 @@ async function formLead(v: Record<string, any>) {
   let leadId: string;
   if (existe?.[0]) {
     leadId = existe[0].id;
-    await sb.from("leads").update({ notas: [existe[0].notas, resumo].filter(Boolean).join("\n"), prazo_compra: prazo || null, pagamento: pagamento || null, imoveis_interesse: cod ? [...new Set([...(existe[0].imoveis_interesse ?? []), cod])] : existe[0].imoveis_interesse, ultima_atividade: agora, atualizado_em: agora }).eq("id", leadId);
+    await sb.from("leads").update({ notas: [existe[0].notas, resumo].filter(Boolean).join("\n"), prazo_compra: prazoCrm, credito: creditoCrm, pagamento: pagamento || null, imoveis_interesse: cod ? [...new Set([...(existe[0].imoveis_interesse ?? []), cod])] : existe[0].imoveis_interesse, ultima_atividade: agora, atualizado_em: agora }).eq("id", leadId);
   } else {
-    const { data: novo, error } = await sb.from("leads").insert({ nome, whatsapp: tel || null, canal: "Formulário Meta", origem: { canal: "formulario_meta", anuncio: l.ad_id ?? null, anuncio_titulo: l.ad_name ?? null, conjunto: l.adset_name ?? null, campanha: l.campaign_name ?? null, form_id: l.form_id ?? null, leadgen_id: lid }, prazo_compra: prazo || null, pagamento: pagamento || null, imoveis_interesse: cod ? [cod] : [], notas: resumo, campos: { formulario_meta: { prazo, pagamento, entrada } }, ultima_atividade: agora }).select("id").single();
+    const { data: novo, error } = await sb.from("leads").insert({ nome, whatsapp: tel || null, canal: "Formulário Meta", origem: { canal: "formulario_meta", anuncio: l.ad_id ?? null, anuncio_titulo: l.ad_name ?? null, conjunto: l.adset_name ?? null, campanha: l.campaign_name ?? null, form_id: l.form_id ?? null, leadgen_id: lid }, prazo_compra: prazoCrm, credito: creditoCrm, pagamento: pagamento || null, imoveis_interesse: cod ? [cod] : [], notas: resumo, campos: { formulario_meta: { prazo, pagamento, entrada } }, ultima_atividade: agora }).select("id").single();
     if (error) throw new ErroMeta("lead do formulário: " + error.message);
     leadId = novo.id;
   }
@@ -134,6 +144,7 @@ Deno.serve(async (req) => {
   const { data: cfg } = await sb.from("config").select("valor").eq("chave", "cron").maybeSingle();
   if (!cfg?.valor?.token || body.token !== cfg.valor.token) return json({ erro: "acesso negado" }, 403);
   try {
+    if (body.acao === "reconectar") { const i = await ids(true); return json({ ok: true, pagina: (i as any).pagina_nome }); }
     if (body.acao === "formulario_criar") return json(await formularioCriar(body));
     if (body.acao === "formulario_assinar") return json(await formularioAssinar());
     if (body.acao === "lead_teste" && body.leadgen_id) { await formLead({ leadgen_id: String(body.leadgen_id) }); return json({ ok: true }); }
