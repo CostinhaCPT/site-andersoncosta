@@ -1,0 +1,2 @@
+-- Fila "Reaquecer" e função reaquecer_candidatos. Aplicada em produção em 14/12/2026 (migration reaquecer_fila).
+-- Definição completa no histórico de migrations do Supabase.
