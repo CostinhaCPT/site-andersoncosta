@@ -242,7 +242,15 @@ function Curadoria({ c, aoFeito, aoAbrirNegocio }) {
     sb().from('imoveis').select('codigo,titulo,bairro,preco,slug,tipo,fotos').in('codigo', falta)
       .then(({ data }) => setDados((d) => ({ ...d, ...Object.fromEntries((data || []).map((i) => [i.codigo, i])) })));
   }, [cods.join(',')]);
-  const im = (cod) => ({ codigo: cod, ...(c.imoveis.find((i) => i.codigo === cod) || {}), ...(dados[cod] || {}) });
+  // Endereço privado (só admin): ajuda a montar a curadoria e a rota de visitas
+  const [ends, setEnds] = useState({});
+  useEffect(() => {
+    const falta = cods.filter((k) => !(k in ends));
+    if (!falta.length) return;
+    sb().from('imovel_endereco_privado').select('codigo, endereco').in('codigo', falta)
+      .then(({ data }) => setEnds((e) => ({ ...e, ...Object.fromEntries(falta.map((k) => [k, null])), ...Object.fromEntries((data || []).map((x) => [x.codigo, x.endereco])) })));
+  }, [cods.join(',')]);
+  const im = (cod) => ({ codigo: cod, ...(c.imoveis.find((i) => i.codigo === cod) || {}), ...(dados[cod] || {}), endereco: ends[cod] || null });
   return (
     <div className="dia-perg">
       <div className="dia-item" style={{ border: 0, padding: 0, background: 'none' }}>
@@ -254,7 +262,7 @@ function Curadoria({ c, aoFeito, aoAbrirNegocio }) {
         <div className="cur-cards">{cods.map((cod) => { const i = im(cod); const foto = Array.isArray(i.fotos) ? i.fotos[0] : null; return (
           <div key={cod} className="cur-card">
             <a className="cur-foto" href={i.slug ? `/imovel/${i.slug}/` : '#'} target="_blank" rel="noopener" style={foto ? { backgroundImage: `url("${foto}")` } : undefined}><span>{cod}</span></a>
-            <div className="cur-info"><b>{i.titulo || cod}</b><small>{[i.tipo && i.tipo.replace('-', ' '), i.bairro].filter(Boolean).join(' · ')}</small><strong>{brl(i.preco)}</strong></div>
+            <div className="cur-info"><b>{i.titulo || cod}</b><small>{[i.tipo && i.tipo.replace('-', ' '), i.bairro].filter(Boolean).join(' · ')}</small>{i.endereco && <small className="cur-end" title="Só você vê">{i.endereco}</small>}<strong>{brl(i.preco)}</strong></div>
             <button className="adm-link" disabled={ocupado} onClick={() => trocar(cods.filter((x) => x !== cod))}>tirar</button>
           </div>
         ); })}</div>

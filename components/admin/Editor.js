@@ -161,6 +161,8 @@ export default function Editor({ imovel, todos, aoFechar }) {
 
       {f.campos?.parceria && <Parceria c={f.campos} codigo={f.codigo_parceiro} />}
 
+      {!novo && f.codigo && <EnderecoPrivado codigo={f.codigo} />}
+
       <Bloco titulo="Fotos" ajuda="A primeira foto é a capa. Arraste na ordem com as setas. As fotos são reduzidas e recebem sua marca d'água antes de subir.">
         <Fotos codigo={f.codigo} fotos={f.fotos} mudar={(fotos) => { setMudou(true); setF((x) => ({ ...x, fotos })); }} />
       </Bloco>
@@ -237,6 +239,38 @@ export default function Editor({ imovel, todos, aoFechar }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// Endereço completo: tabela própria, protegida, só o admin lê. Nunca vai para o site, a Lu ou o catálogo.
+function EnderecoPrivado({ codigo }) {
+  const [e, setE] = useState(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    sb().from('imovel_endereco_privado').select('endereco, localidade, fonte, atualizado_em').eq('codigo', codigo).maybeSingle()
+      .then(({ data }) => { if (vivo) setE(data || { endereco: '', localidade: '', fonte: 'manual' }); });
+    return () => { vivo = false; };
+  }, [codigo]);
+  if (!e) return null;
+  const salvar = async () => {
+    setMsg('Salvando…');
+    const { error } = await sb().from('imovel_endereco_privado').upsert({ codigo, endereco: (e.endereco || '').trim() || null, localidade: (e.localidade || '').trim() || null, fonte: 'manual', atualizado_em: new Date().toISOString() }, { onConflict: 'codigo' });
+    setMsg(error ? 'Não salvou: ' + error.message : 'Endereço salvo.');
+  };
+  const busca = [e.endereco, e.localidade, 'SC'].filter(Boolean).join(', ');
+  return (
+    <Bloco titulo="Endereço (só você vê)" ajuda="Fica numa tabela protegida: o site, a Lu, o catálogo e os anúncios não têm acesso. Use para montar curadorias e rotas de visita.">
+      <div className="adm-grade2">
+        <Campo rotulo="Rua e número"><input value={e.endereco || ''} onChange={(ev) => setE({ ...e, endereco: ev.target.value })} placeholder="Rua Exemplo, 123" /></Campo>
+        <Campo rotulo="Bairro e cidade"><input value={e.localidade || ''} onChange={(ev) => setE({ ...e, localidade: ev.target.value })} placeholder="Amizade" /></Campo>
+      </div>
+      <div className="adm-acoes">
+        <button className="adm-btn" onClick={salvar}>Salvar endereço</button>
+        {e.endereco && <a className="adm-link" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(busca)}`} target="_blank" rel="noopener noreferrer">Abrir no mapa ↗</a>}
+        <small className="adm-sub">{msg || (e.atualizado_em ? `Fonte: ${e.fonte === 'tecimob' ? 'Tecimob' : 'você'}, ${new Date(e.atualizado_em).toLocaleDateString('pt-BR')}` : 'Ainda sem endereço')}</small>
+      </div>
+    </Bloco>
   );
 }
 
