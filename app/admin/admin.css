@@ -674,9 +674,9 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 /* AC CRM 2.0: busca do topo e status da Lu */
 .busca-topo { position: relative; max-width: 1180px; margin: 0 auto; padding: 20px 16px 0; }
 .busca-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.busca-campo { flex: 1 1 300px; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 0 14px; min-height: 46px; color: var(--texto-2); }
-.adm .busca-campo input { border: 0; padding: 10px 0; background: transparent; outline: 0; }
-.busca-campo:focus-within { outline: 2px solid var(--preto); outline-offset: 1px; }
+.adm-busca-campo { flex: 1 1 300px; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 0 14px; min-height: 46px; color: var(--texto-2); }
+.adm .adm-busca-campo input { border: 0; padding: 10px 0; background: transparent; outline: 0; }
+.adm-busca-campo:focus-within { outline: 2px solid var(--preto); outline-offset: 1px; }
 .busca-linha .adm-btn { border-radius: 10px; }
 .busca-res { position: absolute; z-index: 20; left: 16px; right: 16px; top: calc(100% + 6px); max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid var(--linha); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.12); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
 .busca-res .busca-t { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--texto-2); padding: 8px 10px 4px; }
