@@ -13,7 +13,7 @@ const STATUS = { rascunho: 'Rascunho', agendado: 'Agendado', aguardando: 'Espera
 const ROTULOS_PADRAO = (im) => (im?.terreno >= 600 && !/apart/i.test(im?.tipo || '') ? `Terreno de ${Number(im.terreno).toLocaleString('pt-BR')} m²` : /apart/i.test(im?.tipo || '') ? 'Apartamento' : 'Casa ampla');
 
 export default function Estudio() {
-  const [sub, setSub] = useState('criar');
+  const [sub, setSub] = useState(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sub') === 'marketplace' ? 'marketplace' : 'criar'));
   const [conexao, setConexao] = useState(null);
   const [seguidores, setSeguidores] = useState(null);
   const [postar, setPostar] = useState(null);
@@ -37,14 +37,85 @@ export default function Estudio() {
         </div>
       </div>
       <div className="adm-subabas">
-        {[['criar', 'Criar peça'], ['reels', 'Editor de Reels'], ['agenda', 'Calendário'], ['anuncios', 'Anúncios'], ['metricas', 'Resultado por imóvel']].map(([k, n]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}
+        {[['criar', 'Criar peça'], ['marketplace', 'Marketplace e Status'], ['reels', 'Editor de Reels'], ['agenda', 'Calendário'], ['anuncios', 'Anúncios'], ['metricas', 'Resultado por imóvel']].map(([k, n]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{n}</button>)}
       </div>
+      {sub === 'marketplace' && <KitDoDia />}
       {sub === 'criar' && <Criar conectado={!!conexao?.conectado} aoSalvar={(c) => (c?.status === 'aguardando' ? setPostar(c) : setSub('agenda'))} aoReels={() => setSub('reels')} />}
       {sub === 'reels' && <EditorReels aoSalvar={(c) => (c?.status === 'aguardando' ? setPostar(c) : setSub('agenda'))} />}
       {sub === 'agenda' && <Calendario conexao={conexao} aoPostar={setPostar} />}
       {sub === 'anuncios' && <Anuncios />}
       {sub === 'metricas' && <Resultados />}
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ Marketplace e Status do WhatsApp
+// A Meta não deixa publicar sozinho nesses dois lugares: o sistema escolhe o imóvel, monta o texto e controla,
+// o Anderson publica e marca aqui. Quando o imóvel sai do ar no site, nasce a tarefa de marcar como vendido.
+const hojeBr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+function KitDoDia() {
+  const [kit, setKit] = useState(null);
+  const [post, setPost] = useState(null);
+  const [ativos, setAtivos] = useState([]);
+  const [msg, setMsg] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const carregar = useCallback(async (trocar = false) => {
+    setOcupado(true); setMsg('');
+    const { data, error } = await sb().rpc('marketplace_kit_hoje', { trocar });
+    if (error) setMsg('Não carregou o kit: ' + error.message);
+    setKit(data || null);
+    if (data?.codigo) {
+      const { data: p } = await sb().from('marketplace_posts').select('*').eq('codigo', data.codigo).eq('dia', hojeBr()).maybeSingle();
+      setPost(p || null);
+    }
+    const { data: at } = await sb().from('marketplace_posts').select('id, codigo, dia, status, canais, link').in('status', ['publicado', 'marcar_vendido']).order('status', { ascending: false }).order('dia', { ascending: false }).limit(60);
+    setAtivos(at || []);
+    setOcupado(false);
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+  const copiar = async (t, o) => { try { await navigator.clipboard.writeText(t); setMsg(`${o} copiado.`); } catch { setMsg('Não deu para copiar: selecione o texto e copie.'); } };
+  const marcar = async (canal) => {
+    if (!post) return;
+    const canais = [...new Set([...(post.canais || []), canal])];
+    const link = canal === 'marketplace' ? (window.prompt('Cole o link do anúncio no Marketplace (opcional):', post.link || '') || post.link || null) : post.link;
+    const { error } = await sb().from('marketplace_posts').update({ status: 'publicado', canais, link, publicado_em: post.publicado_em || new Date().toISOString() }).eq('id', post.id);
+    setMsg(error ? 'Não salvou: ' + error.message : canal === 'marketplace' ? 'Marcado: publicado no Marketplace.' : 'Marcado: postado no Status.');
+    carregar();
+  };
+  const encerrar = async (id) => { await sb().from('marketplace_posts').update({ status: 'encerrado', encerrado_em: new Date().toISOString() }).eq('id', id); carregar(); };
+  const fotos = Array.isArray(kit?.fotos) ? kit.fotos.filter((f) => /^https?:/.test(String(f))).slice(0, 10) : [];
+  const vendidos = ativos.filter((a) => a.status === 'marcar_vendido');
+  return (
+    <div className="mkt">
+      {vendidos.length > 0 && (
+        <div className="adm-aviso"><b>Marcar como vendido no Marketplace (e tirar do Status):</b>
+          <ul>{vendidos.map((a) => <li key={a.id}>{a.codigo}{a.link && <> · <a href={a.link} target="_blank" rel="noopener noreferrer">abrir anúncio ↗</a></>} · <button className="adm-link" onClick={() => encerrar(a.id)}>já marquei</button></li>)}</ul>
+        </div>
+      )}
+      {!kit ? <p className="adm-sub">{ocupado ? 'Escolhendo o imóvel de hoje…' : msg || 'Nenhum imóvel disponível para o kit de hoje.'}</p> : (
+        <div className="adm-bloco">
+          <div className="mkt-topo">
+            <div><h2>Kit de hoje · {kit.codigo}</h2><p className="adm-sub">Publique no Marketplace (categoria Imóveis à venda, só com o bairro, sem endereço) e no Status do WhatsApp. Depois marque aqui.</p></div>
+            <button className="adm-link" disabled={ocupado} onClick={() => carregar(true)}>pular, outro imóvel</button>
+          </div>
+          <div className="mkt-fotos">{fotos.map((f, n) => <a key={f} href={f} target="_blank" rel="noopener noreferrer" download style={{ backgroundImage: `url("${f}")` }} title={`Foto ${n + 1}: abrir para salvar`}><span>{n + 1}</span></a>)}</div>
+          <label className="mkt-campo"><span>Título do anúncio <button className="adm-link" onClick={() => copiar(kit.titulo, 'Título')}>copiar</button></span><input readOnly value={kit.titulo} /></label>
+          <label className="mkt-campo"><span>Preço</span><input readOnly value={brl(kit.preco)} /></label>
+          <label className="mkt-campo"><span>Descrição (serve também de legenda no Status) <button className="adm-link" onClick={() => copiar(kit.texto, 'Descrição')}>copiar</button></span><textarea readOnly rows={12} value={kit.texto} /></label>
+          <div className="dia-acoes">
+            <button className="adm-btn adm-primario" disabled={!post || (post.canais || []).includes('marketplace')} onClick={() => marcar('marketplace')}>{(post?.canais || []).includes('marketplace') ? 'Publicado no Marketplace ✓' : 'Publiquei no Marketplace'}</button>
+            <button className="adm-btn" disabled={!post || (post.canais || []).includes('status')} onClick={() => marcar('status')}>{(post?.canais || []).includes('status') ? 'Postado no Status ✓' : 'Postei no Status'}</button>
+            {msg && <small className="adm-sub">{msg}</small>}
+          </div>
+        </div>
+      )}
+      {ativos.filter((a) => a.status === 'publicado').length > 0 && (
+        <div className="adm-bloco"><h2>No ar no Marketplace e no Status</h2>
+          <p className="adm-sub">Quando um destes sair do ar no site, ele sobe para o aviso de vendido e vira tarefa no Meu dia.</p>
+          <ul className="mkt-lista">{ativos.filter((a) => a.status === 'publicado').map((a) => <li key={a.id}><b>{a.codigo}</b> · {new Date(a.dia + 'T12:00:00').toLocaleDateString('pt-BR')} · {(a.canais || []).map((c) => (c === 'marketplace' ? 'Marketplace' : 'Status')).join(' e ')}{a.link && <> · <a href={a.link} target="_blank" rel="noopener noreferrer">anúncio ↗</a></>} · <button className="adm-link" onClick={() => encerrar(a.id)}>tirei do ar</button></li>)}</ul>
+        </div>
+      )}
+    </div>
   );
 }
 
