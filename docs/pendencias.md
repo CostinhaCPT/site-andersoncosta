@@ -11,6 +11,7 @@ Revisão marcada para quinta, 10/12, 11h20 (tarefa no admin e evento na agenda).
 - [ ] Merge do PR #23 em `deploy/domus-producao` e autorizar apagar o contato de teste "Teste Fotos".
 
 ## Técnicas
+- [ ] Testar o Roteiro de visita no admin (`npx next dev` com Supabase simulado): busca por WhatsApp, salvar, conferir `atividades`, `tarefas` e a lista de curadorias. Ainda não foi testado com dados reais.
 - [ ] Construtor de páginas, etapa 1 em 3 entregas (camadas e propriedades; edição direta e desfazer; aba Resultados).
 - [ ] Rotina de tratamento de fotos no GitHub Actions (LaMa + ajuste) e depois apagar a função `fotos-lab`.
 - [ ] Juntar `main` e `deploy/domus-producao` (a `main` tem o realce de fotos v3 que nunca foi publicado).

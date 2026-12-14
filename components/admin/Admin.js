@@ -16,6 +16,7 @@ import Avisos from './Avisos';
 import Artigos from './Artigos';
 import MeuDia from './MeuDia';
 import PotencialPagina from './PotencialPagina';
+import RoteiroVisita from './RoteiroVisita';
 
 export default function Admin() {
   const [sessao, setSessao] = useState(undefined);
@@ -36,7 +37,7 @@ export default function Admin() {
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin/' }).catch(() => {});
     const q = new URLSearchParams(window.location.search).get('aba');
-    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
+    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'visita', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
   }, []);
   useEffect(() => {
     const c = sb();
@@ -75,6 +76,7 @@ export default function Admin() {
       {aba === 'imoveis' && <Imoveis key={nonce} />}
       {aba === 'pipeline' && <Pipeline key={nonce} abrirId={abrirLead} aoAbrir={setAbrirLead} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} />}
       {aba === 'potencial' && <PotencialPagina key={nonce} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
+      {aba === 'visita' && <RoteiroVisita key={nonce} />}
       {aba === 'contatos' && <Contatos key={nonce} abrirId={abrirContato} aoAbrirNegocio={(id) => { setAbrirLead(id); setAbrirContato(null); setAba('pipeline'); }} />}
       {aba === 'tarefas' && <TarefasPainel key={nonce} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'agenda' && <Agenda key={nonce} aoAbrirLead={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
@@ -101,6 +103,7 @@ const IC = {
   avisos: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" />,
   imoveis: <path d="M3 11l9-7 9 7M5 10v10h14V10" />,
   potencial: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  visita: <><path d="M9 11l2 2 4-4" /><rect x="4" y="4" width="16" height="16" rx="2" /></>,
   lps: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M8 13h8M8 16h5" /></>,
   estudio: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3" /></>,
   blog: <path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" />,
@@ -113,7 +116,7 @@ const Icone = ({ n }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="n
 
 const GRUPOS = [
   ['Rotina', [['dia', 'Meu dia'], ['pipeline', 'Pipeline'], ['agenda', 'Agenda'], ['whats', 'WhatsApp'], ['tarefas', 'Tarefas'], ['contatos', 'Contatos'], ['avisos', 'Avisos']]],
-  ['Imóveis', [['imoveis', 'Imóveis'], ['potencial', 'Potencial']]],
+  ['Imóveis', [['imoveis', 'Imóveis'], ['potencial', 'Potencial'], ['visita', 'Roteiro de visita']]],
   ['Marketing', [['lps', 'Páginas'], ['estudio', 'Estúdio'], ['blog', 'Blog'], ['anuncios', 'Anúncios'], ['relatorios', 'Relatórios']]],
 ];
 const FIXOS = ['dia', 'pipeline', 'agenda', 'whats'];
