@@ -103,6 +103,7 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
             {esperando.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />)}
           </Bloco>
 
+          <FilaCelular />
           <Reaquecer />
 
           <Bloco titulo="Mais tarde hoje" n={f.hoje.length}>
@@ -433,5 +434,47 @@ function EnviarDireto({ texto, tarefaId, leadId, telefone, reaquecerId, aoEnviad
       <button className="adm-btn adm-whats" disabled={estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Enviando…' : 'Enviar agora'}</button>
       {estado === 'fora' && <small className="adm-erro">{msg} <a className="adm-link" href={`https://wa.me/${String(telefone).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener" onClick={() => aoAbrirFora?.()}>abrir no WhatsApp</a></small>}
     </>
+  );
+}
+
+// Mensagens suas que esperam a Meta liberar o modelo (cliente sem escrever há mais de 24 h).
+// Pelo app do WhatsApp Business no celular não existe essa trava: toque, envie e marque como enviada.
+function FilaCelular() {
+  const [itens, setItens] = useState(null);
+  const carregar = useCallback(async () => {
+    const { data } = await sb().from('envios_pendentes').select('id,telefone,texto,criado_em,lead_id,tarefa_id,leads(nome,termometro)').is('enviado_em', null).lt('tentativas', 60).order('criado_em').limit(80);
+    setItens((data || []).sort((a, b) => (b.leads?.termometro ?? -1) - (a.leads?.termometro ?? -1)));
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+  const enviei = async (x) => {
+    const agora = new Date().toISOString();
+    await sb().from('envios_pendentes').update({ enviado_em: agora, via: 'celular' }).eq('id', x.id);
+    if (x.lead_id) await sb().from('leads').update({ ultima_atividade: agora }).eq('id', x.lead_id);
+    setItens((l) => (l || []).filter((y) => y.id !== x.id));
+  };
+  const tirar = async (x) => {
+    await sb().from('envios_pendentes').update({ tentativas: 60, erro: 'retirado da fila pelo Anderson' }).eq('id', x.id);
+    setItens((l) => (l || []).filter((y) => y.id !== x.id));
+  };
+  if (!itens || !itens.length) return null;
+  return (
+    <div className="adm-bloco" id="dia-fila-cel">
+      <h2>Esperando a Meta <span className="adm-badge">{itens.length}</span></h2>
+      <p className="adm-sub">Estas mensagens saem sozinhas quando a Meta aprovar o modelo. Se não quiser esperar, envie pelo WhatsApp Business do celular (lá não existe a trava de 24 h) e toque em "Enviei". Os mais quentes estão no topo.</p>
+      <div className="dia-lista">{itens.map((x) => (
+        <div key={x.id} className="dia-dec">
+          <div className="dia-dec-corpo">
+            <b>{x.leads?.nome || fone(x.telefone)}{x.leads?.termometro != null && <span className="adm-tag">{x.leads.termometro}</span>}</b>
+            <small>{fone(x.telefone)} · na fila desde {new Date(x.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>
+            <p className="dia-msg">{x.texto}</p>
+          </div>
+          <div className="dia-dec-acoes">
+            <a className="adm-btn adm-whats" href={`https://wa.me/${String(x.telefone).replace(/\D/g, '')}?text=${encodeURIComponent(x.texto)}`} target="_blank" rel="noopener">Abrir no celular</a>
+            <button className="adm-btn" onClick={() => enviei(x)}>Enviei</button>
+            <button className="adm-link" onClick={() => tirar(x)}>tirar da fila</button>
+          </div>
+        </div>
+      ))}</div>
+    </div>
   );
 }
