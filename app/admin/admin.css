@@ -691,3 +691,5 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .adm-lu small { color: var(--prata); font-size: .76rem; }
 .adm-lu + .adm-rodape { margin-top: 0 !important; }
 .dia-env-ok { color: #11663a; font-weight: 600; font-size: .86rem; }
+.dia-ctx { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.adm .dia-ctx textarea { flex: 1 1 280px; font-size: .9rem; padding: 8px 10px; border-radius: 10px; background: #fffdf6; border: 1px dashed #d9c79a; }

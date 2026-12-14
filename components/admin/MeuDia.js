@@ -211,11 +211,13 @@ function Decisao({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
   const [texto, setTexto] = useState(x.texto || '');
   const [gerando, setGerando] = useState(false);
   const [falha, setFalha] = useState('');
+  const [contexto, setContexto] = useState('');
+  const [verContexto, setVerContexto] = useState(false);
   const podeSugerir = !visita && x.tipo === 'tarefa' && !!x.lead?.whatsapp;
   const sugerir = async () => {
     setGerando(true); setFalha('');
     try {
-      const r = await chamarFuncao('assistente', { acao: 'sugerir', tarefa_id: x.id });
+      const r = await chamarFuncao('assistente', { acao: 'sugerir', tarefa_id: x.id, contexto: contexto.trim() || undefined });
       if (r?.mensagem) setTexto(r.mensagem); else setFalha('A Lu não conseguiu escrever agora.');
     } catch (e) { setFalha('A Lu não conseguiu escrever agora: ' + e.message); }
     setGerando(false);
@@ -226,6 +228,10 @@ function Decisao({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
         <b>{x.titulo}{x.alta && <span className="adm-tag t-bloq">alta</span>}</b>
         <small>{quando(x)}{x.lead?.nome ? ` · ${x.lead.nome}` : ''}{x.lead?.whatsapp ? ` · ${fone(x.lead.whatsapp)}` : ''}</small>
         {texto && <textarea className="dia-dec-texto" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem para o cliente" />}
+        {verContexto && <div className="dia-ctx">
+          <textarea rows={2} value={contexto} onChange={(e) => setContexto(e.target.value)} placeholder="Contexto para a Lu (ex.: o DM-474 foi vendido, oferecer o DM-512 e o DM-530; ela prefere ligação)" aria-label="Contexto para a sugestão" />
+          <button className="adm-btn" disabled={gerando || !contexto.trim()} onClick={sugerir}>{gerando ? 'Reescrevendo…' : 'Reescrever com esse contexto'}</button>
+        </div>}
         {falha && <small className="adm-erro">{falha}</small>}
       </div>
       <div className="dia-dec-acoes">
@@ -234,6 +240,7 @@ function Decisao({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
         {x.lead?.whatsapp && !texto && !podeSugerir && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
         {podeSugerir && !texto && <button className="adm-link" onClick={() => setTexto(' ')}>escrever eu mesmo</button>}
         {podeSugerir && texto && !gerando && <button className="adm-link" onClick={sugerir}>outra versão</button>}
+        {podeSugerir && !verContexto && <button className="adm-link" onClick={() => setVerContexto(true)}>dar contexto</button>}
         {visita
           ? <button className="adm-btn" onClick={() => aoIr?.('agenda')}>{x.status === 'solicitada' ? 'Confirmar visita' : 'Ver agenda'}</button>
           : <button className="adm-btn" onClick={() => aoConcluir(x.id)}>Feito</button>}
