@@ -33,6 +33,7 @@ export default function Pipeline({ abrirId, aoAbrir, aoAbrirContato }) {
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
+    if (abrirId === 'novo') { setFunil('compra'); setAberto({ etapa: FUNIS.compra.inicial, funil: 'compra', canal: 'WhatsApp' }); aoAbrir?.(null); return; }
     if (abrirId && leads) {
       const l = leads.find((x) => x.id === abrirId);
       if (l) { setFunil(l.funil || 'compra'); setAberto(l); aoAbrir?.(null); }
