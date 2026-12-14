@@ -415,9 +415,9 @@ function EnviarDireto({ texto, tarefaId, leadId, telefone, reaquecerId, aoEnviad
     setEstado('enviando'); setMsg('');
     try {
       const r = await chamarFuncao('assistente', { acao: 'enviar_lead', texto: String(texto).trim(), tarefa_id: tarefaId || undefined, lead_id: leadId || undefined, telefone, reaquecer_id: reaquecerId || undefined });
-      if (r?.ok) { setEstado('ok'); setMsg(r.via === '98913-modelo' ? 'Enviado pelo seu número (modelo de retomada).' : r.via === '9545' ? 'Enviado pelo número do site.' : 'Enviado pelo seu número.'); setTimeout(() => aoEnviado?.(), 1200); return; }
+      if (r?.ok) { setEstado('ok'); setMsg(r.via === 'agendado' ? 'Na fila: o cliente não escreve há mais de 24 h, então a mensagem sai sozinha pelo seu número assim que a Meta liberar o modelo de retomada.' : r.via === '98913-modelo' ? 'Enviado pelo seu número (modelo de retomada).' : r.via === '9545' ? 'Enviado pelo número do site.' : 'Enviado pelo seu número.'); setTimeout(() => aoEnviado?.(), r.via === 'agendado' ? 4000 : 1200); return; }
       setEstado('fora');
-      setMsg(r?.motivo === 'fora_janela' ? 'O cliente não escreve há mais de 24 h e o modelo de retomada ainda não foi aprovado pela Meta.' : (r?.erro || 'Não consegui enviar.'));
+      setMsg(r?.erro || 'Não consegui enviar.');
     } catch (e) { setEstado('fora'); setMsg('Não consegui enviar: ' + e.message); }
   };
   if (estado === 'ok') return <small className="dia-env-ok">✓ {msg}</small>;
