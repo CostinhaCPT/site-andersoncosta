@@ -40,6 +40,9 @@ export default function Admin() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin/' }).catch(() => {});
     const q = new URLSearchParams(window.location.search).get('aba');
     if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'visita', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
+    // Link direto para um negócio (?aba=pipeline&lead=ID), usado nos lembretes e resumos da Lu
+    const lead = new URLSearchParams(window.location.search).get('lead');
+    if (lead && /^[0-9a-f-]{36}$/i.test(lead)) { setAbrirLead(lead); setAba('pipeline'); }
   }, []);
   useEffect(() => {
     const c = sb();

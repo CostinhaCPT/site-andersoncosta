@@ -37,7 +37,15 @@ export default function Pipeline({ abrirId, aoAbrir, aoAbrirContato }) {
     if (abrirId && leads) {
       const l = leads.find((x) => x.id === abrirId);
       if (l) { setFunil(l.funil || 'compra'); setAberto(l); aoAbrir?.(null); }
-      else carregar(); // negócio recém-criado
+      else {
+        // Fora da lista carregada (ou recém-criado): busca só esse negócio, sem recarregar tudo em loop
+        aoAbrir?.(null);
+        sb().from('leads').select(COLS).eq('id', abrirId).maybeSingle().then(({ data }) => {
+          if (!data) { setErro('Negócio não encontrado.'); return; }
+          setLeads((ls) => (ls || []).some((x) => x.id === data.id) ? ls : [data, ...(ls || [])]);
+          setFunil(data.funil || 'compra'); setAberto(data);
+        });
+      }
     }
   }, [abrirId, leads, aoAbrir]);
 
