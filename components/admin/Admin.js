@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
+import { fone } from '@/lib/admin/ia';
 import Imoveis from './Imoveis';
 import Pipeline from './Pipeline';
 import Agenda from './Agenda';
@@ -28,6 +29,7 @@ export default function Admin() {
   const [abrirLead, setAbrirLead] = useState(null);
   const [pendentes, setPendentes] = useState(0);
   const [abrirContato, setAbrirContato] = useState(null);
+  const [abrirImovel, setAbrirImovel] = useState(null);
   const [atrasadas, setAtrasadas] = useState(0);
   const [avisos, setAvisos] = useState(0);
   const [nonce, setNonce] = useState(0);
@@ -71,9 +73,15 @@ export default function Admin() {
     <div className="adm adm-casca">
       <Menu aba={aba} ir={ir} badges={{ dia: fila, avisos, tarefas: atrasadas, agenda: pendentes }} />
       <main className="adm-conteudo">
+      {aba === 'dia' && <Busca
+        aoLead={(id) => { setAbrirLead(id); setAba('pipeline'); }}
+        aoContato={(id) => { setAbrirContato(id); setAba('contatos'); }}
+        aoImovel={(cod) => { setAbrirImovel(cod); setAba('imoveis'); }}
+        aoTarefa={() => ir('tarefas')}
+        aoNovoCliente={() => { setAbrirLead('novo'); setAba('pipeline'); }} />}
       {aba === 'dia' && <MeuDia key={nonce} aoMudar={setFila} aoIr={ir} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} aoAbrirConversa={(id) => { setAbrirConversa(id); setAba('whats'); }} />}
       {aba === 'avisos' && <Avisos key={nonce} aoIr={ir} aoMudar={contarAvisos} />}
-      {aba === 'imoveis' && <Imoveis key={nonce} />}
+      {aba === 'imoveis' && <Imoveis key={nonce} abrirCodigo={abrirImovel} aoAbrir={setAbrirImovel} />}
       {aba === 'pipeline' && <Pipeline key={nonce} abrirId={abrirLead} aoAbrir={setAbrirLead} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} />}
       {aba === 'potencial' && <PotencialPagina key={nonce} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'visita' && <RoteiroVisita key={nonce} />}
@@ -137,6 +145,7 @@ function Menu({ aba, ir, badges }) {
         {GRUPOS.map(([g, it]) => (
           <div key={g} className="adm-grupo"><span className="adm-grupo-t">{g}</span>{it.map(([id]) => <Item key={id} id={id} />)}</div>
         ))}
+        <LuStatus />
         <div className="adm-grupo adm-rodape"><Item id="config" /><button onClick={() => sb().auth.signOut()}><Icone n="mais" /><span>Sair</span></button></div>
       </nav>
       <nav className="adm-abas" aria-label="Menu">
@@ -156,6 +165,74 @@ function Menu({ aba, ir, badges }) {
         </div>
       )}
     </>
+  );
+}
+
+// Busca única do topo (AC CRM 2.0): cliente, contato, imóvel ou código, mais atalhos de tarefa e cliente novo.
+function Busca({ aoLead, aoContato, aoImovel, aoTarefa, aoNovoCliente }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState(null);
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 2) { setRes(null); return; }
+    const id = setTimeout(async () => {
+      const like = `%${t.replace(/[%,()]/g, ' ')}%`;
+      const dig = t.replace(/\D/g, '');
+      const ehCod = /^(dm|ac)-?\d+$/i.test(t.replace(/\s/g, ''));
+      const cod = ehCod ? t.toUpperCase().replace(/\s/g, '').replace(/^(DM|AC)-?/, (m, p) => `${p}-`) : null;
+      const filtroPessoa = dig.length >= 4 ? `nome.ilike.${like},whatsapp.ilike.%${dig}%` : `nome.ilike.${like}`;
+      const [l, c, i] = await Promise.all([
+        sb().from('leads').select('id,nome,whatsapp,etapa,imovel_codigo').or(filtroPessoa).order('atualizado_em', { ascending: false, nullsFirst: false }).limit(6),
+        sb().from('contatos').select('id,nome,whatsapp').or(filtroPessoa).limit(4),
+        cod ? sb().from('imoveis').select('codigo,titulo,bairro,status').ilike('codigo', `${cod}%`).limit(6)
+          : sb().from('imoveis').select('codigo,titulo,bairro,status').or(`titulo.ilike.${like},bairro.ilike.${like}`).limit(6),
+      ]);
+      setRes({ leads: l.data || [], contatos: c.data || [], imoveis: i.data || [] });
+    }, 250);
+    return () => clearTimeout(id);
+  }, [q]);
+  const limpar = () => { setQ(''); setRes(null); };
+  const vazio = res && !res.leads.length && !res.contatos.length && !res.imoveis.length;
+  return (
+    <div className="busca-topo">
+      <div className="busca-linha">
+        <label className="busca-campo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+          <span className="sr">Buscar</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && limpar()} placeholder="Buscar cliente, imóvel ou código (DM-409)" />
+        </label>
+        <button className="adm-btn" onClick={aoTarefa}>+ Tarefa</button>
+        <button className="adm-btn adm-primario" onClick={aoNovoCliente}>+ Novo cliente</button>
+      </div>
+      {res && (
+        <div className="busca-res" role="listbox">
+          {vazio && <p className="adm-sub">Nada encontrado para “{q.trim()}”.</p>}
+          {res.leads.length > 0 && <><span className="busca-t">Clientes</span>{res.leads.map((x) => (
+            <button key={x.id} onClick={() => { limpar(); aoLead(x.id); }}><b>{x.nome || fone(x.whatsapp) || 'Cliente'}</b><small>{[x.etapa, x.imovel_codigo].filter(Boolean).join(' · ')}</small></button>))}</>}
+          {res.contatos.length > 0 && <><span className="busca-t">Contatos</span>{res.contatos.map((x) => (
+            <button key={x.id} onClick={() => { limpar(); aoContato(x.id); }}><b>{x.nome || fone(x.whatsapp)}</b><small>{fone(x.whatsapp)}</small></button>))}</>}
+          {res.imoveis.length > 0 && <><span className="busca-t">Imóveis</span>{res.imoveis.map((x) => (
+            <button key={x.codigo} onClick={() => { limpar(); aoImovel(x.codigo); }}><b>{x.codigo} · {x.titulo}</b><small>{x.bairro} · {x.status}</small></button>))}</>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Cartão "Lu está atendendo": conversas com a Lu que tiveram mensagem na última meia hora.
+function LuStatus() {
+  const [n, setN] = useState(null);
+  useEffect(() => {
+    const ler = () => sb().from('conversas').select('id', { count: 'exact', head: true }).eq('status', 'bot')
+      .gte('atualizado_em', new Date(Date.now() - 30 * 6e4).toISOString()).then(({ count }) => setN(count ?? 0));
+    ler(); const t = setInterval(ler, 60e3); return () => clearInterval(t);
+  }, []);
+  if (n === null) return null;
+  return (
+    <div className="adm-lu">
+      <b><span className={n ? 'on' : ''} />{n ? 'Lu está atendendo' : 'Lu de prontidão'}</b>
+      <small>{n ? `${n} conversa${n > 1 ? 's' : ''} agora` : 'nenhuma conversa na última meia hora'}</small>
+    </div>
   );
 }
 

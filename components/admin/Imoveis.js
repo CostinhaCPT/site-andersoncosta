@@ -8,7 +8,7 @@ import Editor from './Editor';
 const COLUNAS = 'id,codigo,slug,status,titulo,resumo,descricao,destaques,atencao,tipo,cidade,bairro,preco,preco_visivel,area,terreno,quartos,suites,banheiros,vagas,condominio,iptu,aceita_permuta,aceita_financiamento,perfil_ideal,fotos,video,origem,codigo_parceiro,ref_m2,ref_amostra,destaque,visita_exige_proprietario,atualizado_em,proprietario_id,parceiro_id,relatorio_mensal,campos';
 const rotulo = (lista, v) => (lista.find((x) => x[0] === v) || [v, v])[1];
 
-export default function Imoveis() {
+export default function Imoveis({ abrirCodigo, aoAbrir }) {
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState('');
   const [editando, setEditando] = useState(null);
@@ -20,6 +20,12 @@ export default function Imoveis() {
     if (error) setErro(error.message); else setLista(data);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => {
+    if (!abrirCodigo || !lista) return;
+    const i = lista.find((x) => x.codigo === abrirCodigo);
+    if (i) setEditando(i);
+    aoAbrir?.(null);
+  }, [abrirCodigo, lista, aoAbrir]);
 
   const vistos = useMemo(() => (lista || [])
     .filter((i) => filtro === 'todos' || (filtro === 'ativos' ? ['disponivel', 'reservado', 'rascunho'].includes(i.status) : i.status === filtro))

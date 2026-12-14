@@ -670,3 +670,23 @@
    (agora presos no próprio cartão); a trava abaixo segura qualquer outro elemento largo no futuro. */
 html:has(.adm-casca) { overscroll-behavior-x: none; }
 .adm-casca { overflow-x: clip; }
+
+/* AC CRM 2.0: busca do topo e status da Lu */
+.busca-topo { position: relative; max-width: 1180px; margin: 0 auto; padding: 20px 16px 0; }
+.busca-linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.busca-campo { flex: 1 1 300px; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 0 14px; min-height: 46px; color: var(--texto-2); }
+.adm .busca-campo input { border: 0; padding: 10px 0; background: transparent; outline: 0; }
+.busca-campo:focus-within { outline: 2px solid var(--preto); outline-offset: 1px; }
+.busca-linha .adm-btn { border-radius: 10px; }
+.busca-res { position: absolute; z-index: 20; left: 16px; right: 16px; top: calc(100% + 6px); max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid var(--linha); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.12); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.busca-res .busca-t { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--texto-2); padding: 8px 10px 4px; }
+.busca-res button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; cursor: pointer; color: inherit; }
+.busca-res button:hover, .busca-res button:focus-visible { background: var(--papel); }
+.busca-res small { color: var(--texto-2); font-size: .8rem; }
+.busca-res .adm-sub { padding: 8px 10px; margin: 0; }
+.adm-lu { margin-top: auto; padding: 12px 14px; border: 1px solid var(--grafite); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
+.adm-lu b { display: flex; align-items: center; gap: 8px; font-size: .84rem; }
+.adm-lu b span { width: 8px; height: 8px; border-radius: 99px; background: #8a8a85; }
+.adm-lu b span.on { background: #4ade80; }
+.adm-lu small { color: var(--prata); font-size: .76rem; }
+.adm-lu + .adm-rodape { margin-top: 0 !important; }
