@@ -287,6 +287,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
             </div>
           </div>
           {!novo && <div id="ficha-tarefas"><Tarefas negocioId={lead.id} contatoId={lead.contato_id} titulo="Tarefas deste negócio" /></div>}
+          {!novo && <CuradoriasDoLead leadId={lead.id} />}
           {!novo && <LinhaDoTempo contatoId={lead.contato_id} negocioIds={[lead.id]} />}
           <div id="ficha-visitas">
               {!novo && (
@@ -374,6 +375,44 @@ function Termometro({ l }) {
           <ul className="adm-falta">{d.falta.slice(0, 4).map((x) => <li key={x.acao}>{x.acao.replace(/:\s*[^:]*vale (até )?\+\d+\s*$/, '')} <b>+{x.pontos}</b></li>)}</ul>
         </>
       )}
+    </div>
+  );
+}
+
+// Curadorias (páginas) enviadas a este cliente: se abriu, quantas vezes, quando e o que marcou em cada imóvel.
+// Serve de discovery antes de ligar ou visitar.
+function CuradoriasDoLead({ leadId }) {
+  const [lps, setLps] = useState(null);
+  useEffect(() => {
+    (async () => {
+      const { data } = await sb().from('lps').select('id,slug,nome,criado_em,blocos').eq('lead_id', leadId).eq('tipo', 'curadoria').order('criado_em', { ascending: false }).limit(6);
+      const ids = (data || []).map((l) => l.id);
+      const { data: ev } = ids.length ? await sb().from('lp_eventos').select('lp_id,tipo,dados,sessao,criado_em').in('lp_id', ids).order('criado_em', { ascending: false }).limit(500) : { data: [] };
+      setLps((data || []).map((l) => {
+        const e = (ev || []).filter((x) => x.lp_id === l.id);
+        const aberturas = e.filter((x) => x.tipo === 'abriu');
+        const reacoes = {};
+        e.filter((x) => x.tipo === 'reagiu' && x.dados?.codigo).reverse().forEach((x) => { reacoes[x.dados.codigo] = x.dados.reacao; });
+        const cods = ((l.blocos || []).find((b) => b.tipo === 'imoveis')?.dados?.itens || []).map((i) => i.codigo);
+        return { ...l, cods, aberturas: aberturas.length, ultima: aberturas[0]?.criado_em || null, reacoes, cliques: e.filter((x) => x.tipo === 'clique').length };
+      }));
+    })();
+  }, [leadId]);
+  if (!lps || !lps.length) return null;
+  const ROT = { visitar: 'quer visitar', gostei: 'gostou', nao: 'não gostou', talvez: 'talvez' };
+  return (
+    <div className="adm-bloco">
+      <h2>Curadorias enviadas</h2>
+      {lps.map((l) => (
+        <div key={l.id} className="cur-lead">
+          <div className="cur-lead-t">
+            <b>{dataCurta(l.criado_em)} · {l.cods.join(', ')}</b>
+            <a className="adm-link" href={`/curadoria/${l.slug}`} target="_blank" rel="noopener">ver página</a>
+          </div>
+          <small className={l.aberturas ? 'cur-abriu' : 'cur-nao'}>{l.aberturas ? `Abriu ${l.aberturas}x · última vez ${dataHora(l.ultima)}` : 'Ainda não abriu'}{l.cliques ? ` · ${l.cliques} clique${l.cliques > 1 ? 's' : ''} no WhatsApp` : ''}</small>
+          {Object.keys(l.reacoes).length > 0 && <small>{Object.entries(l.reacoes).map(([c, r]) => `${c}: ${ROT[r] || r}`).join(' · ')}</small>}
+        </div>
+      ))}
     </div>
   );
 }
