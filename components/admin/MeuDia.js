@@ -185,7 +185,7 @@ function ReaquecerItem({ x, aoMarcar }) {
         <textarea className="dia-dec-texto" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem de retomada" />
       </div>
       <div className="dia-dec-acoes">
-        {fone && <a className="adm-btn adm-whats" href={`https://wa.me/${fone}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener" onClick={() => setAbriu(true)}>Enviar pelo meu WhatsApp</a>}
+        {fone && <EnviarDireto texto={texto} telefone={fone} leadId={x.lead_id} reaquecerId={x.id} aoEnviado={() => aoMarcar(x.id, 'enviado', true)} aoAbrirFora={() => setAbriu(true)} />}
         {abriu ? <button className="adm-btn" onClick={() => aoMarcar(x.id, 'enviado')}>Enviei</button> : <button className="adm-link" onClick={() => aoMarcar(x.id, 'enviado')}>já mandei</button>}
         <button className="adm-link" onClick={() => aoMarcar(x.id, 'pulado')}>pular</button>
       </div>
@@ -230,8 +230,9 @@ function Decisao({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
       </div>
       <div className="dia-dec-acoes">
         {podeSugerir && !texto && <button className="adm-btn adm-whats" disabled={gerando} onClick={sugerir}>{gerando ? 'A Lu está escrevendo…' : 'Sugerir resposta'}</button>}
-        {x.lead?.whatsapp && (texto || !podeSugerir) && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`} target="_blank" rel="noopener">{texto ? 'Enviar pelo meu WhatsApp' : 'WhatsApp'}</a>}
-        {podeSugerir && !texto && <a className="adm-link" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">escrever eu mesmo</a>}
+        {x.lead?.whatsapp && texto && <EnviarDireto texto={texto} tarefaId={x.id} leadId={x.lead?.id} telefone={x.lead.whatsapp} aoEnviado={() => aoConcluir(x.id)} />}
+        {x.lead?.whatsapp && !texto && !podeSugerir && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
+        {podeSugerir && !texto && <button className="adm-link" onClick={() => setTexto(' ')}>escrever eu mesmo</button>}
         {podeSugerir && texto && !gerando && <button className="adm-link" onClick={sugerir}>outra versão</button>}
         {visita
           ? <button className="adm-btn" onClick={() => aoIr?.('agenda')}>{x.status === 'solicitada' ? 'Confirmar visita' : 'Ver agenda'}</button>
@@ -257,7 +258,8 @@ function Item({ x, aoConcluir, aoAdiar, aoAbrirNegocio, aoIr }) {
         {x.texto && <p className="dia-msg">“{x.texto}”</p>}
       </div>
       <div className="dia-acoes">
-        {x.lead?.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}${x.texto ? `?text=${encodeURIComponent(x.texto)}` : ''}`} target="_blank" rel="noopener">{x.texto ? 'Enviar pelo meu WhatsApp' : 'WhatsApp'}</a>}
+        {x.lead?.whatsapp && x.texto && <EnviarDireto texto={x.texto} tarefaId={x.id} leadId={x.lead?.id} telefone={x.lead.whatsapp} aoEnviado={() => aoConcluir(x.id)} />}
+        {x.lead?.whatsapp && !x.texto && <a className="adm-btn adm-whats" href={`https://wa.me/${x.lead.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a>}
         {x.lead?.id && <button className="adm-btn" onClick={() => aoAbrirNegocio?.(x.lead.id)}>Abrir</button>}
         {visita ? <button className="adm-btn" onClick={() => aoIr?.('agenda')}>{x.status === 'solicitada' ? 'Confirmar' : 'Agenda'}</button> : <>
           <button className="adm-link" onClick={() => aoAdiar(x.id, new Date(Date.now() + 2 * 36e5).toISOString())}>+2 h</button>
@@ -325,7 +327,7 @@ function Curadoria({ c, aoFeito, aoAbrirNegocio }) {
           {res.enviado ? <p>A Lu enviou: “{res.mensagem_lu}”</p> : <p>A Lu não pôde enviar ({res.motivo}). Texto dela, se quiser usar: “{res.mensagem_lu}”</p>}
           <p><b>Sua mensagem pessoal, pronta:</b> “{res.mensagem_anderson}”</p>
           <div className="dia-acoes">
-            {res.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${res.whatsapp}?text=${encodeURIComponent(res.mensagem_anderson)}`} target="_blank" rel="noopener">Enviar pelo meu WhatsApp</a>}
+            {res.whatsapp && <EnviarDireto texto={res.enviado ? res.mensagem_anderson : [res.mensagem_anderson, res.mensagem_lu].filter(Boolean).join('\n\n')} leadId={c.lead?.id} telefone={res.whatsapp} aoEnviado={aoFeito} />}
             <button className="adm-link" onClick={aoFeito}>Atualizar a fila</button>
           </div>
         </div>
@@ -368,7 +370,7 @@ function Perguntas({ g, aoConcluir, aoFeito }) {
               {r.enviado ? <p>Enviado para <b>{r.nome}</b>: “{r.mensagem}”</p> : <>
                 <p>Não deu para a Lu mandar para <b>{r.nome}</b> ({r.motivo}). Sugestão de texto: “{r.mensagem}”</p>
                 <div className="dia-acoes">
-                  {r.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${r.whatsapp}?text=${encodeURIComponent(r.mensagem)}`} target="_blank" rel="noopener">Mandar pelo meu WhatsApp</a>}
+                  {r.whatsapp && <EnviarDireto texto={r.mensagem} tarefaId={r.tarefa_id} telefone={r.whatsapp} aoEnviado={() => aoConcluir(r.tarefa_id)} />}
                   <button className="adm-btn" onClick={() => aoConcluir(r.tarefa_id)}>Já mandei</button>
                 </div>
               </>}
@@ -400,5 +402,29 @@ function Conversa({ c, aoAbrir, aoDevolver, compacta }) {
         {c.lu_pode !== false && <button className="adm-btn" onClick={() => aoDevolver(c.id)}>Devolver à Lu</button>}
       </div>
     </div>
+  );
+}
+
+// Envia a mensagem do Anderson direto do painel, pelo número dele (98913). Fora da janela de 24 h usa o modelo aprovado;
+// se nada der, oferece abrir o WhatsApp como último recurso.
+function EnviarDireto({ texto, tarefaId, leadId, telefone, reaquecerId, aoEnviado, aoAbrirFora }) {
+  const [estado, setEstado] = useState('');
+  const [msg, setMsg] = useState('');
+  const enviar = async () => {
+    if (!String(texto || '').trim()) return;
+    setEstado('enviando'); setMsg('');
+    try {
+      const r = await chamarFuncao('assistente', { acao: 'enviar_lead', texto: String(texto).trim(), tarefa_id: tarefaId || undefined, lead_id: leadId || undefined, telefone, reaquecer_id: reaquecerId || undefined });
+      if (r?.ok) { setEstado('ok'); setMsg(r.via === '98913-modelo' ? 'Enviado pelo seu número (modelo de retomada).' : r.via === '9545' ? 'Enviado pelo número do site.' : 'Enviado pelo seu número.'); setTimeout(() => aoEnviado?.(), 1200); return; }
+      setEstado('fora');
+      setMsg(r?.motivo === 'fora_janela' ? 'O cliente não escreve há mais de 24 h e o modelo de retomada ainda não foi aprovado pela Meta.' : (r?.erro || 'Não consegui enviar.'));
+    } catch (e) { setEstado('fora'); setMsg('Não consegui enviar: ' + e.message); }
+  };
+  if (estado === 'ok') return <small className="dia-env-ok">✓ {msg}</small>;
+  return (
+    <>
+      <button className="adm-btn adm-whats" disabled={estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Enviando…' : 'Enviar agora'}</button>
+      {estado === 'fora' && <small className="adm-erro">{msg} <a className="adm-link" href={`https://wa.me/${String(telefone).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener" onClick={() => aoAbrirFora?.()}>abrir no WhatsApp</a></small>}
+    </>
   );
 }

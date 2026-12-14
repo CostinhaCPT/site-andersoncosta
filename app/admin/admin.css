@@ -690,3 +690,4 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .adm-lu b span.on { background: #4ade80; }
 .adm-lu small { color: var(--prata); font-size: .76rem; }
 .adm-lu + .adm-rodape { margin-top: 0 !important; }
+.dia-env-ok { color: #11663a; font-weight: 600; font-size: .86rem; }
