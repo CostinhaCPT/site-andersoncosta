@@ -99,8 +99,8 @@ async function situacaoImoveis(textos: string[], extras: string[]) {
   const cods = new Set<string>(extras.filter(Boolean).map((c) => String(c).toUpperCase()));
   for (const t of textos) for (const x of String(t ?? "").matchAll(/\b(DM|AC)-\d{2,5}\b/gi)) cods.add(x[0].toUpperCase());
   if (!cods.size) return "nenhum imóvel citado";
-  const { data } = await sb.from("imoveis").select("codigo, titulo, bairro, preco, status").in("codigo", [...cods].slice(0, 15));
-  return (data ?? []).map((i: any) => `${i.codigo} | ${i.titulo} | ${i.bairro ?? ""} | R$ ${Number(i.preco ?? 0).toLocaleString("pt-BR")} | ${i.status === "disponivel" ? "disponível" : i.status === "reservado" ? "RESERVADO" : "VENDIDO OU INDISPONÍVEL, não oferecer"}`).join("\n") || "nenhum imóvel encontrado";
+  const { data } = await sb.from("imoveis").select("codigo, titulo, bairro, preco, status, slug").in("codigo", [...cods].slice(0, 15));
+  return (data ?? []).map((i: any) => `${i.codigo} | ${i.titulo} | ${i.bairro ?? ""} | R$ ${Number(i.preco ?? 0).toLocaleString("pt-BR")} | ${i.status === "disponivel" ? "disponível" : i.status === "reservado" ? "RESERVADO" : "VENDIDO OU INDISPONÍVEL, não oferecer"}${i.slug ? " | link: https://andersoncostaimoveis.com.br/imovel/" + i.slug + "/" : ""}`).join("\n") || "nenhum imóvel encontrado";
 }
 
 async function analisar(leadId: string) {
@@ -239,6 +239,7 @@ async function gerarFollowups(limite: number, simular = false) {
 ${TOQUES[c.toque] ?? TOQUES[3]}
 Regras: 1 a 3 frases curtas, tom próximo e profissional, português do Brasil, sem travessão, sem emoji, sem listas. ${primeiro ? "Chame a pessoa de " + primeiro + "." : "O nome da pessoa não é conhecido: não invente nome."} Nunca repita a última mensagem enviada nem use "só passando para saber". Siga o LPMAMA-BR (Localização, Preço, Motivação, Agilidade, Meio de pagamento, Autoridade): se fizer pergunta, uma só, sobre o item mais importante que falta. Sempre leve a um próximo passo. Nunca passe endereço, nunca fale de aprovação de crédito ou valor de parcela, fale só dos pontos positivos dos imóveis, escreva preço completo como R$ 450.000 e nunca ofereça imóvel vendido ou indisponível. Use só o que está nos dados.
 Nunca afirme algo que não está escrito na conversa ou nos dados: não diga que confirmou, verificou ou conversou com alguém. Se a pessoa fez uma pergunta que ainda não tem resposta nos dados, não responda por conta própria: diga que está vendo isso para ela ou que mostra na visita.
+Nunca escreva o código do imóvel (DM-123 ou AC-0001): o cliente não sabe o que ele significa. Fale do imóvel pelo tipo e pelo bairro (ex.: a casa geminada no Tifa Martins) e coloque o link dele (está na situação dos imóveis) logo depois, uma vez por imóvel; o WhatsApp não aceita texto com hiperlink, então o link vai escrito por inteiro.
 Se o imóvel de interesse foi vendido ou está indisponível, avise com delicadeza que ele saiu e ofereça separar opções parecidas (nesse caso vale continua true).${regrasExtras ? "\n" + regrasExtras : ""}`,
           messages: [{ role: "user", content: `Agora: ${agoraBr()}.\nCanal: ${c.canal === "whatsapp-anderson" ? "WhatsApp do Anderson" : "WhatsApp do site, o Anderson assumiu"}\nLeitura da conversa: ${JSON.stringify({ resumo: an?.resultado?.resumo, falta: an?.resultado?.falta, sinais: an?.resultado?.sinais })}\n\nSituação dos imóveis:\n${situacao}\n\nConversa:\n${hist(ms)}` }],
         }),
