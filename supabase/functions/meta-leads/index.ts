@@ -119,7 +119,7 @@ async function formLead(v: Record<string, any>) {
     leadId = novo.id;
   }
   const link = `${SITE}/admin/?aba=pipeline&lead=${leadId}`;
-  await sb.from("tarefas").insert({ titulo: `${quente ? "Lead quente" : "Lead"} do formulário: chamar ${nome.split(/\s+/)[0]} no WhatsApp`, descricao: `${resumo}\nAbrir o negócio: ${link}`, tipo: "whatsapp", prioridade: quente ? "alta" : "media", vence_em: new Date(Date.now() + 10 * 60_000).toISOString(), negocio_id: leadId, imovel_codigo: cod, origem: "formulario_meta" });
+  await sb.from("tarefas").insert({ titulo: `${quente ? "Lead quente" : "Lead"} do formulário: chamar ${nome.split(/\s+/)[0]} no WhatsApp`, descricao: `${resumo}\nAbrir o negócio: ${link}`, tipo: "whatsapp", prioridade: quente ? "alta" : "normal", vence_em: new Date(Date.now() + 10 * 60_000).toISOString(), negocio_id: leadId, imovel_codigo: cod, origem: "formulario_meta" });
   await sb.from("notificacoes").update({ titulo: `${quente ? "Lead quente" : "Novo lead"} do formulário: ${nome}`, corpo: resumo, url: `/admin/?aba=pipeline&lead=${leadId}` }).eq("chave", `leadgen-${lid}`);
 }
 
