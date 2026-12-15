@@ -1,10 +1,11 @@
 'use client';
 // Central do WhatsApp do Anderson (número da campanha, em coexistência com o app WhatsApp Business via Telnyx).
 // Lista as conversas que chegam ao número dele, a classificação de cada contato e a chave "Lu pode atender".
-// Respostas continuam pelo celular; aqui ele vê tudo, organiza e decide com quem a Lu pode falar.
+// Ele responde daqui mesmo (sai pelo número dele e fica gravado) ou pelo celular; áudios chegam transcritos.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { dataHora, fone } from '@/lib/admin/ia';
+import ResponderWhats from './ResponderWhats';
 
 const STATUS = {
   lead: { nome: 'Lead', cls: 't-lead' },
@@ -191,10 +192,11 @@ function Conversa({ c, aoVoltar, atualizar, aoAbrirNegocio, aoCriarFicha }) {
           <b>{nomeDe(c)}</b>
           <small>{fone(c.telefone)}{ORIGEM(c.origem) ? ` · ${ORIGEM(c.origem)}` : ''}</small>
         </div>
-        <a className="adm-btn adm-whats" href={telLink(c.telefone)} target="_blank" rel="noopener">Responder no WhatsApp</a>
+        <a className="adm-link" href={telLink(c.telefone)} target="_blank" rel="noopener">Abrir no celular</a>
       </div>
 
       <div className="wn-corpo">
+        <div className="wn-col">
         <div className="adm-wa-msgs wn-msgs">
           {!msgs.length && <p className="adm-sub">Sem mensagens registradas.</p>}
           {msgs.map((m) => (
@@ -204,6 +206,10 @@ function Conversa({ c, aoVoltar, atualizar, aoAbrirNegocio, aoCriarFicha }) {
             </div>
           ))}
           <div ref={fim} />
+        </div>
+        {c.status === 'bloqueado'
+          ? <p className="adm-sub">Contato bloqueado: desbloqueie para responder por aqui.</p>
+          : <ResponderWhats telefone={c.telefone} leadId={c.lead_id} ultimaEntrada={ultEntrada?.criado_em || c.ultima_entrada} aoEnviado={carregar} />}
         </div>
 
         <aside className="wn-lado">

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { dataCurta, dataHora, deLocal, fone, paraLocal, soNumeros } from '@/lib/admin/ia';
+import { ConversaWhats } from './ResponderWhats';
 import {
   baixarCsv, brl, chaveDe, comissao, etapasDo, FUNIS, lerCsv, numero, PAPEIS, rotuloEtapa, TIPOS_ATIVIDADE, TIPOS_EMPRESA, TIPOS_TAREFA,
 } from '@/lib/admin/crm';
@@ -206,6 +207,7 @@ export function Contato({ contato, aoFechar, aoAbrirNegocio }) {
         </div>
         {!novo && (
           <div>
+            {f.whatsapp && <ConversaWhats telefone={f.whatsapp} leadId={negocios[0]?.id} />}
             <Tarefas contatoId={contato.id} />
             <LinhaDoTempo contatoId={contato.id} negocioIds={negocios.map((n) => n.id)} />
           </div>
