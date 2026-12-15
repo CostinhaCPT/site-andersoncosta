@@ -18,6 +18,7 @@ import Artigos from './Artigos';
 import MeuDia from './MeuDia';
 import PotencialPagina from './PotencialPagina';
 import RoteiroVisita from './RoteiroVisita';
+import Ajuda, { AjudaDaTela, useNovidadesNaoVistas } from './Ajuda';
 
 export default function Admin() {
   const [sessao, setSessao] = useState(undefined);
@@ -33,13 +34,14 @@ export default function Admin() {
   const [atrasadas, setAtrasadas] = useState(0);
   const [avisos, setAvisos] = useState(0);
   const [nonce, setNonce] = useState(0);
+  const [novidades, verNovidades] = useNovidadesNaoVistas();
   const ir = (a) => { setAba(a); setNonce((n) => n + 1); };
 
   // App instalável: service worker e aba pedida pela notificação (?aba=tarefas)
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin/' }).catch(() => {});
     const q = new URLSearchParams(window.location.search).get('aba');
-    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'visita', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config'].includes(q)) setAba(q);
+    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'visita', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config', 'ajuda'].includes(q)) setAba(q);
     // Link direto para um negócio (?aba=pipeline&lead=ID), usado nos lembretes e resumos da Lu
     const lead = new URLSearchParams(window.location.search).get('lead');
     if (lead && /^[0-9a-f-]{36}$/i.test(lead)) { setAbrirLead(lead); setAba('pipeline'); }
@@ -87,7 +89,7 @@ export default function Admin() {
   );
   return (
     <div className="adm adm-casca">
-      <Menu aba={aba} ir={ir} badges={{ dia: fila, avisos, tarefas: atrasadas, agenda: pendentes }} />
+      <Menu aba={aba} ir={ir} badges={{ dia: fila, avisos, tarefas: atrasadas, agenda: pendentes, ajuda: novidades }} />
       <main className="adm-conteudo">
       {aba === 'dia' && <Busca
         aoLead={(id) => { setAbrirLead(id); setAba('pipeline'); }}
@@ -111,7 +113,9 @@ export default function Admin() {
       {aba === 'relatorios' && <Relatorios key={nonce} />}
       {aba === 'whats' && <Whatsapp key={nonce} abrirId={abrirConversa} aoAbrir={() => setAbrirConversa(null)} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'config' && <Configuracoes key={nonce} />}
+      {aba === 'ajuda' && <Ajuda key={nonce} aoVerNovidades={verNovidades} />}
       </main>
+      <AjudaDaTela aba={aba} />
     </div>
   );
 }
@@ -133,6 +137,7 @@ const IC = {
   blog: <path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" />,
   anuncios: <path d="M3 10v4l12 5V5zM15 9a3 3 0 0 1 0 6M6 14v5h3" />,
   relatorios: <path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6" />,
+  ajuda: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" /></>,
   config: <><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" /></>,
   mais: <path d="M4 6h16M4 12h16M4 18h16" />,
 };
@@ -148,7 +153,7 @@ const FIXOS = ['dia', 'pipeline', 'agenda', 'whats'];
 function Menu({ aba, ir, badges }) {
   const [mais, setMais] = useState(false);
   const todos = GRUPOS.flatMap(([, it]) => it);
-  const rotulo = Object.fromEntries([...todos, ['config', 'Ajustes']]);
+  const rotulo = Object.fromEntries([...todos, ['config', 'Ajustes'], ['ajuda', 'Ajuda']]);
   const Item = ({ id }) => (
     <button className={aba === id ? 'on' : ''} aria-current={aba === id ? 'page' : undefined} onClick={() => { ir(id); setMais(false); }}>
       <Icone n={id} /><span>{rotulo[id]}</span>{badges[id] > 0 && <span className="adm-badge">{badges[id]}</span>}
@@ -162,12 +167,12 @@ function Menu({ aba, ir, badges }) {
           <div key={g} className="adm-grupo"><span className="adm-grupo-t">{g}</span>{it.map(([id]) => <Item key={id} id={id} />)}</div>
         ))}
         <LuStatus />
-        <div className="adm-grupo adm-rodape"><Item id="config" /><button onClick={() => sb().auth.signOut()}><Icone n="mais" /><span>Sair</span></button></div>
+        <div className="adm-grupo adm-rodape"><Item id="ajuda" /><Item id="config" /><button onClick={() => sb().auth.signOut()}><Icone n="mais" /><span>Sair</span></button></div>
       </nav>
       <nav className="adm-abas" aria-label="Menu">
         {FIXOS.map((id) => <Item key={id} id={id} />)}
         <button className={!FIXOS.includes(aba) ? 'on' : ''} aria-expanded={mais} onClick={() => setMais(!mais)}><Icone n="mais" /><span>Mais</span>
-          {['tarefas', 'avisos'].some((k) => badges[k] > 0) && <span className="adm-ponto" />}</button>
+          {['tarefas', 'avisos', 'ajuda'].some((k) => badges[k] > 0) && <span className="adm-ponto" />}</button>
       </nav>
       {mais && (
         <div className="adm-mais" onClick={() => setMais(false)}>
@@ -176,7 +181,7 @@ function Menu({ aba, ir, badges }) {
               <div key={g} className="adm-grupo"><span className="adm-grupo-t">{g}</span>
                 <div className="adm-mais-grade">{it.filter(([id]) => !FIXOS.includes(id)).map(([id]) => <Item key={id} id={id} />)}</div></div>
             ))}
-            <div className="adm-mais-grade"><Item id="config" /><button onClick={() => sb().auth.signOut()}><Icone n="mais" /><span>Sair</span></button></div>
+            <div className="adm-mais-grade"><Item id="ajuda" /><Item id="config" /><button onClick={() => sb().auth.signOut()}><Icone n="mais" /><span>Sair</span></button></div>
           </div>
         </div>
       )}

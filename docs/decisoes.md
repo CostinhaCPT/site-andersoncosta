@@ -3,6 +3,7 @@
 Formato: data, decisão, motivo. A mais nova em cima.
 
 ## Dezembro de 2026
+- **15/12 Ajuda do admin.** O manual mora em `lib/admin/manual.js` e é a fonte única da aba Ajuda, do botão "?" de cada tela e da IA "Pergunte ao admin" (função `ajuda`, só admin, manual inteiro no contexto, sem banco de busca). Toda publicação com mudança visível para o Anderson ganha uma linha na tabela `novidades`, em português, e a seção da tela no manual é atualizada no mesmo commit.
 - **14/12 Roteiro de visita no admin.** A visita é registrada na ficha do lead (colunas de qualificação e `campos.roteiro_visita`), na jornada (`atividades`, tipo nota) e em tarefas com data. Nenhuma coluna ou tabela nova: reaproveita o que o Pipeline já usa. Busca por WhatsApp (últimos 8 dígitos) ou nome, e mostra as curadorias (`lps` tipo curadoria) já enviadas. Não guarda nada no navegador além da sessão do admin.
 - **05/12 Fotos sem marca d'água no site.** Domus e Rafael Sartori são parceiros e autorizaram. Preferência: fotos limpas do Drive; sem pasta no Drive em 24 h, usa as da Domus com a marca removida (modelo LaMa) e ajuste de luz e cor. Selo do Anderson só nos imóveis próprios já publicados assim.
 - **05/12 Nunca duplicar imóvel.** Impressão digital de 3 fotos por imóvel; duplicado fica em rascunho e avisa. AC-0027 é a mesma casa que DM-600 (DM-600 oculto).
