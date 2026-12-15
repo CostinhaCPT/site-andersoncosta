@@ -119,6 +119,16 @@ export default function Simulador() {
           if (p && p.status === 'disponivel') { setOrigemImovel({ codigo: p.codigo, titulo: p.titulo, cidade: p.cidade, preco: p.valores?.venda, foto: p.imagem_principal?.url_leve }); setF((x) => (x.cidade ? x : { ...x, cidade: p.cidade })); }
         }).catch(() => {});
       }
+      // Link único da análise (?a=código): o layout já tirou o código do endereço e guardou na sessão
+      let a = q.get('a') || '';
+      try { a = a || sessionStorage.getItem('ac_sim_a') || ''; sessionStorage.removeItem('ac_sim_a'); } catch {}
+      if (/^[A-Za-z0-9_-]{20,64}$/.test(a)) {
+        iniciou.current = true;
+        setOcupado(true);
+        chamar({ acao: 'ver', a }).then((r) => { setRes(r); setEtapa(5); evento('simulation_link_open'); })
+          .catch((err) => setErro(err.message || 'Não consegui abrir esta análise.'))
+          .finally(() => setOcupado(false));
+      }
       const cs = q.get('cidade');
       if (cs && /^[a-z-]{3,40}$/.test(cs)) filtros().then((d) => { const c = d?.cidades?.find((x) => x.slug === cs); if (c) setF((x) => (x.cidade ? x : { ...x, cidade: c.nome })); }).catch(() => {});
     } catch {}
@@ -315,7 +325,7 @@ export default function Simulador() {
   if (etapa === 5 && res) {
     return (
       <div className="cx" ref={topo}>
-        <Resultado res={res} nome={f.nome.trim()} renda={renda} titulo={titulo} consent={consent} mudarConsentimento={mudarConsentimento} gostei={gostei} marcarInteresse={marcarInteresse} falarComigo={falarComigo} contato={contato} ajustar={ajustar} />
+        <Resultado res={res} nome={res.nome || f.nome.trim()} renda={res.renda || renda} titulo={titulo} consent={consent} mudarConsentimento={mudarConsentimento} gostei={gostei} marcarInteresse={marcarInteresse} falarComigo={falarComigo} contato={contato} ajustar={ajustar} />
         {popup}
       </div>
     );
@@ -659,6 +669,7 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
         </div>
         <button type="button" className="cx-btn cx-btn-borda cx-ajustar" onClick={ajustar}>Ajustar simulação</button>
       </div>
+      {res.link && <LinkAnalise link={res.link} nome={nome} />}
 
       <div className="cx-res-grade">
         <section className="cx-destaque">
@@ -742,6 +753,25 @@ function Resultado({ res, nome, titulo, consent, mudarConsentimento, gostei, mar
         <p className="cx-dica" aria-live="polite">{estadoTxt(consent.publicidade.estado)}</p>
         <p className="cx-dica">Seu resultado não depende dessas escolhas. Você pode desmarcar quando quiser.</p>
       </fieldset>
+    </div>
+  );
+}
+
+// Link único da análise: para guardar ou enviar. Não leva nome nem telefone no endereço.
+function LinkAnalise({ link, nome }) {
+  const [copiado, setCopiado] = useState(false);
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2500); evento('simulation_link_copy'); }
+    catch { window.prompt('Copie o link da análise:', link); }
+  };
+  const texto = `${nome ? nome + ', aqui' : 'Aqui'} está a sua análise de potencial de compra: ${link}`;
+  return (
+    <div className="cx-link-analise">
+      <div><b>Link desta análise</b><small>Guarde ou envie. Abre este mesmo resultado por 90 dias.</small></div>
+      <div className="cx-link-acoes">
+        <button type="button" className="cx-btn cx-btn-borda" onClick={copiar}>{copiado ? 'Link copiado' : 'Copiar link'}</button>
+        <a className="cx-btn cx-btn-borda" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener">Enviar no WhatsApp</a>
+      </div>
     </div>
   );
 }
