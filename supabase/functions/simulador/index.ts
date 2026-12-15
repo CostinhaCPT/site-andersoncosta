@@ -12,9 +12,11 @@ const FIN = `${URL_SB}/functions/v1/api-financeira`;
 const IMO = `${URL_SB}/functions/v1/api-imoveis`;
 const PAGINA = "/simulador-financiamento-imobiliario/";
 const SITE = "https://andersoncostaimoveis.com.br";
-// Link único da análise: código aleatório, sem nome nem telefone; abre o mesmo resultado por 90 dias
+// Link único da análise: código aleatório, sem nome nem telefone; abre o mesmo resultado por 30 dias,
+// só com os 4 últimos dígitos do WhatsApp informado (5 erros bloqueiam o link) e pode ser desativado no admin
 const linkDe = (t: string) => `${SITE}${PAGINA}?a=${t}`;
-const DIAS_LINK = 90;
+const DIAS_LINK = 30;
+const MAX_ERROS = 5;
 const WHATS = "5547996109545";
 const ORIGENS = new Set(["https://andersoncostaimoveis.com.br", "https://www.andersoncostaimoveis.com.br"]);
 const TEXTO_CONSENTIMENTO = {
@@ -183,7 +185,7 @@ async function registrar(req: Request, body: any, o: string | null) {
     if (ja.telefone_e164 !== fone) return json({ erro: "Recarregue a página e tente de novo." }, 409, o);
     const chave = segredo();
     const token = ja.link_token ?? segredo();
-    await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave), link_token: token }).eq("id", ja.id);
+    await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave), link_token: token, ...(ja.link_token ? {} : { link_gerado_em: new Date().toISOString() }) }).eq("id", ja.id);
     return json({ id: ja.id, chave, link: linkDe(token), nome: ja.primeiro_nome, renda: ja.renda, ...ja.resultado }, 200, o);
   }
   if (!(await limitar(req, "registrar", 8, 60))) return json({ erro: "Muitas simulações seguidas. Tente de novo em alguns minutos ou fale comigo pelo WhatsApp." }, 429, o);
@@ -262,7 +264,7 @@ async function registrar(req: Request, body: any, o: string | null) {
   const chave = segredo();
   const token = segredo();
   const { data: sim, error: eSim } = await sb.from("simulacoes_compra").insert({
-    chave_hash: await sha(chave), link_token: token, idem, lead_id: leadId, contato_id: contatoId, lead_existia: !!aberto,
+    chave_hash: await sha(chave), link_token: token, link_gerado_em: new Date().toISOString(), idem, lead_id: leadId, contato_id: contatoId, lead_existia: !!aberto,
     primeiro_nome: nome, telefone_e164: fone, email: mail || null, renda, entrada,
     municipio_ibge: mun?.ibge ?? null, municipio_nome: mun?.nome ?? null, uf: mun?.uf ?? null, imovel_origem: origemImovel ? codOrigem : null,
     resultado, imoveis_sugeridos: [...new Set([...sugeridos, ...(filtroTipo?.casa ?? []), ...(filtroTipo?.apartamento ?? []), ...(comImovel?.imoveis ?? [])].map((x: any) => x.codigo))], origem: origemPermitida(body.origem),
@@ -290,14 +292,25 @@ async function registrar(req: Request, body: any, o: string | null) {
   return json({ id: sim.id, chave, link: linkDe(token), nome, renda, ...resultado }, 200, o);
 }
 
-// Abre uma análise pelo link único (?a=código). Gera uma chave nova para a pessoa poder marcar interesse e pedir atendimento.
+// Abre uma análise pelo link único (?a=código). Só com os 4 últimos dígitos do WhatsApp informado na simulação;
+// 5 erros bloqueiam o link. Gera uma chave nova para a pessoa poder marcar interesse e pedir atendimento.
 async function ver(body: any, o: string | null) {
   const t = String(body.a ?? "");
-  if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return json({ erro: "Link inválido." }, 404, o);
-  const { data: s } = await sb.from("simulacoes_compra").select("id, resultado, primeiro_nome, renda, criado_em").eq("link_token", t).maybeSingle();
-  if (!s || Date.now() - Date.parse(s.criado_em) > DIAS_LINK * 864e5) return json({ erro: "Esta análise expirou. Faça uma nova simulação ou fale comigo pelo WhatsApp." }, 404, o);
+  const invalido = () => json({ erro: "Este link não está mais disponível. Faça uma nova simulação ou fale comigo pelo WhatsApp." }, 404, o);
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return invalido();
+  const { data: s } = await sb.from("simulacoes_compra").select("id, resultado, primeiro_nome, renda, telefone_e164, criado_em, link_gerado_em, link_revogado_em, link_bloqueado_em, link_tentativas").eq("link_token", t).maybeSingle();
+  if (!s || s.link_revogado_em || Date.now() - Date.parse(s.link_gerado_em ?? s.criado_em) > DIAS_LINK * 864e5) return invalido();
+  if (s.link_bloqueado_em) return json({ erro: "Este link foi bloqueado por segurança. Fale comigo pelo WhatsApp que eu te envio um novo.", bloqueado: true }, 423, o);
+  const d = String(body.d ?? "").replace(/\D/g, "");
+  if (!d) return json({ confirmar: true }, 200, o);
+  if (d.length !== 4 || d !== String(s.telefone_e164 ?? "").replace(/\D/g, "").slice(-4)) {
+    const n = (s.link_tentativas ?? 0) + 1;
+    await sb.from("simulacoes_compra").update({ link_tentativas: n, ...(n >= MAX_ERROS ? { link_bloqueado_em: new Date().toISOString() } : {}) }).eq("id", s.id);
+    if (n >= MAX_ERROS) return json({ erro: "Este link foi bloqueado por segurança. Fale comigo pelo WhatsApp que eu te envio um novo.", bloqueado: true }, 423, o);
+    return json({ erro: `Os dígitos não conferem. ${MAX_ERROS - n === 1 ? "Resta 1 tentativa" : `Restam ${MAX_ERROS - n} tentativas`}.`, confirmar: true }, 403, o);
+  }
   const chave = segredo();
-  await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave) }).eq("id", s.id);
+  await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave), link_tentativas: 0 }).eq("id", s.id);
   return json({ id: s.id, chave, link: linkDe(t), nome: s.primeiro_nome, renda: s.renda, compartilhado: true, ...s.resultado }, 200, o);
 }
 

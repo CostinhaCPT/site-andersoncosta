@@ -99,7 +99,8 @@ export default function Simulador() {
   const [gostei, setGostei] = useState({});
   const [contato, setContato] = useState('');
   const [entradaFinal, setEntradaFinal] = useState(null);
-  const [saida, setSaida] = useState(null); // pop-up de saída: 'A' (antes do resultado), 'B' ou 'C' (depois)
+  const [saida, setSaida] = useState(null);
+  const [linkA, setLinkA] = useState(null); // link da análise esperando os 4 dígitos do WhatsApp // pop-up de saída: 'A' (antes do resultado), 'B' ou 'C' (depois)
   const saidaRef = useRef({ mostrado: false, inicio: 0 });
   const idem = useRef(null);
   const titulo = useRef(null);
@@ -122,13 +123,8 @@ export default function Simulador() {
       // Link único da análise (?a=código): o layout já tirou o código do endereço e guardou na sessão
       let a = q.get('a') || '';
       try { a = a || sessionStorage.getItem('ac_sim_a') || ''; sessionStorage.removeItem('ac_sim_a'); } catch {}
-      if (/^[A-Za-z0-9_-]{20,64}$/.test(a)) {
-        iniciou.current = true;
-        setOcupado(true);
-        chamar({ acao: 'ver', a }).then((r) => { setRes(r); setEtapa(5); evento('simulation_link_open'); })
-          .catch((err) => setErro(err.message || 'Não consegui abrir esta análise.'))
-          .finally(() => setOcupado(false));
-      }
+      // A análise só abre com os 4 últimos dígitos do WhatsApp informado na simulação
+      if (/^[A-Za-z0-9_-]{20,64}$/.test(a)) { iniciou.current = true; setLinkA({ a, estado: 'digitos', erro: '' }); }
       const cs = q.get('cidade');
       if (cs && /^[a-z-]{3,40}$/.test(cs)) filtros().then((d) => { const c = d?.cidades?.find((x) => x.slug === cs); if (c) setF((x) => (x.cidade ? x : { ...x, cidade: c.nome })); }).catch(() => {});
     } catch {}
@@ -322,6 +318,41 @@ export default function Simulador() {
   );
 
   // ---------- resultado: página inteira ----------
+  async function abrirLink(e) {
+    e?.preventDefault();
+    const d = String(linkA?.d || '').replace(/\D/g, '');
+    if (d.length !== 4) { setLinkA((x) => ({ ...x, erro: 'Digite os 4 últimos números do seu WhatsApp.' })); return; }
+    setLinkA((x) => ({ ...x, estado: 'abrindo', erro: '' }));
+    try {
+      const r = await chamar({ acao: 'ver', a: linkA.a, d });
+      setRes(r); setEtapa(5); setLinkA(null); evento('simulation_link_open');
+    } catch (err) {
+      const fim = err.status === 423 || err.status === 404;
+      setLinkA((x) => ({ ...x, estado: fim ? 'fim' : 'digitos', erro: err.message, d: '' }));
+    }
+  }
+  if (linkA && !res) {
+    return (
+      <div className="cx" ref={topo}>
+        <form className="cx-link-confirma" onSubmit={abrirLink}>
+          <span className="eyebrow">Sua análise de potencial de compra</span>
+          <h1 className="cx-h1" ref={titulo} tabIndex={-1}>Confirme que é você</h1>
+          {linkA.estado !== 'fim' ? (
+            <>
+              <p className="cx-lead">Para proteger os seus dados, digite os 4 últimos números do WhatsApp que você informou na simulação.</p>
+              <input className="cx-digitos" inputMode="numeric" autoComplete="off" maxLength={4} pattern="[0-9]*" aria-label="4 últimos números do WhatsApp"
+                value={linkA.d || ''} onChange={(e) => setLinkA((x) => ({ ...x, d: e.target.value.replace(/\D/g, '').slice(0, 4), erro: '' }))} autoFocus />
+              {linkA.erro && <p className="cx-erro-campo" role="alert">{linkA.erro}</p>}
+              <button className="cx-btn" disabled={linkA.estado === 'abrindo'}>{linkA.estado === 'abrindo' ? 'Abrindo…' : 'Ver minha análise'}</button>
+            </>
+          ) : <p className="cx-erro-campo" role="alert">{linkA.erro}</p>}
+          <a className="cx-link" href={`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent('Olá, Anderson! Quero ver a minha análise de potencial de compra.')}`} target="_blank" rel="noopener">Falar com o Anderson no WhatsApp</a>
+          <button type="button" className="cx-link-btn" onClick={() => { setLinkA(null); setEtapa(0); }}>Fazer uma nova simulação</button>
+        </form>
+      </div>
+    );
+  }
+
   if (etapa === 5 && res) {
     return (
       <div className="cx" ref={topo}>
@@ -767,7 +798,7 @@ function LinkAnalise({ link, nome }) {
   const texto = `${nome ? nome + ', aqui' : 'Aqui'} está a sua análise de potencial de compra: ${link}`;
   return (
     <div className="cx-link-analise">
-      <div><b>Link desta análise</b><small>Guarde ou envie. Abre este mesmo resultado por 90 dias.</small></div>
+      <div><b>Link desta análise</b><small>Guarde ou envie. Abre este mesmo resultado por 30 dias, só com os 4 últimos números do WhatsApp informado.</small></div>
       <div className="cx-link-acoes">
         <button type="button" className="cx-btn cx-btn-borda" onClick={copiar}>{copiado ? 'Link copiado' : 'Copiar link'}</button>
         <a className="cx-btn cx-btn-borda" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener">Enviar no WhatsApp</a>
