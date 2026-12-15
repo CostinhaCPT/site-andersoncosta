@@ -11,6 +11,10 @@ const sb = createClient(URL_SB, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { au
 const FIN = `${URL_SB}/functions/v1/api-financeira`;
 const IMO = `${URL_SB}/functions/v1/api-imoveis`;
 const PAGINA = "/simulador-financiamento-imobiliario/";
+const SITE = "https://andersoncostaimoveis.com.br";
+// Link único da análise: código aleatório, sem nome nem telefone; abre o mesmo resultado por 90 dias
+const linkDe = (t: string) => `${SITE}${PAGINA}?a=${t}`;
+const DIAS_LINK = 90;
 const WHATS = "5547996109545";
 const ORIGENS = new Set(["https://andersoncostaimoveis.com.br", "https://www.andersoncostaimoveis.com.br"]);
 const TEXTO_CONSENTIMENTO = {
@@ -174,12 +178,13 @@ async function registrar(req: Request, body: any, o: string | null) {
   if (Object.keys(erros).length) return json({ erro: "Confira os dados.", campos: erros }, 400, o);
 
   // Mesmo envio repetido (rede caiu, clique duplo): devolve a mesma simulação, sem duplicar lead
-  const { data: ja } = await sb.from("simulacoes_compra").select("id, telefone_e164, resultado").eq("idem", idem).maybeSingle();
+  const { data: ja } = await sb.from("simulacoes_compra").select("id, telefone_e164, resultado, link_token, primeiro_nome, renda").eq("idem", idem).maybeSingle();
   if (ja) {
     if (ja.telefone_e164 !== fone) return json({ erro: "Recarregue a página e tente de novo." }, 409, o);
     const chave = segredo();
-    await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave) }).eq("id", ja.id);
-    return json({ id: ja.id, chave, ...ja.resultado }, 200, o);
+    const token = ja.link_token ?? segredo();
+    await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave), link_token: token }).eq("id", ja.id);
+    return json({ id: ja.id, chave, link: linkDe(token), nome: ja.primeiro_nome, renda: ja.renda, ...ja.resultado }, 200, o);
   }
   if (!(await limitar(req, "registrar", 8, 60))) return json({ erro: "Muitas simulações seguidas. Tente de novo em alguns minutos ou fale comigo pelo WhatsApp." }, 429, o);
 
@@ -255,8 +260,9 @@ async function registrar(req: Request, body: any, o: string | null) {
   }
 
   const chave = segredo();
+  const token = segredo();
   const { data: sim, error: eSim } = await sb.from("simulacoes_compra").insert({
-    chave_hash: await sha(chave), idem, lead_id: leadId, contato_id: contatoId, lead_existia: !!aberto,
+    chave_hash: await sha(chave), link_token: token, idem, lead_id: leadId, contato_id: contatoId, lead_existia: !!aberto,
     primeiro_nome: nome, telefone_e164: fone, email: mail || null, renda, entrada,
     municipio_ibge: mun?.ibge ?? null, municipio_nome: mun?.nome ?? null, uf: mun?.uf ?? null, imovel_origem: origemImovel ? codOrigem : null,
     resultado, imoveis_sugeridos: [...new Set([...sugeridos, ...(filtroTipo?.casa ?? []), ...(filtroTipo?.apartamento ?? []), ...(comImovel?.imoveis ?? [])].map((x: any) => x.codigo))], origem: origemPermitida(body.origem),
@@ -275,13 +281,24 @@ async function registrar(req: Request, body: any, o: string | null) {
   ].filter(Boolean).join(" · ");
   await sb.from("atividades").insert({
     contato_id: contatoId, negocio_id: leadId, tipo: "simulacao", quando: agora,
-    titulo: aberto ? "Voltou pelo simulador do site" : "Fez simulação no site", corpo: resumo, meta: { simulacao_id: sim.id, imoveis: sugeridos.map((x: any) => x.codigo) },
+    titulo: aberto ? "Voltou pelo simulador do site" : "Fez simulação no site", corpo: `${resumo}\nLink da análise: ${linkDe(token)}`, meta: { simulacao_id: sim.id, imoveis: sugeridos.map((x: any) => x.codigo), link: linkDe(token) },
   });
   await sb.from("notificacoes").insert({
     titulo: `${aberto ? "Lead voltou pelo simulador" : "Nova simulação"}: ${nome}`.slice(0, 80),
     corpo: resumo.slice(0, 160), url: "/admin/?aba=pipeline", chave: `sim-${sim.id}`,
   }).then(() => {}, () => {});
-  return json({ id: sim.id, chave, ...resultado }, 200, o);
+  return json({ id: sim.id, chave, link: linkDe(token), nome, renda, ...resultado }, 200, o);
+}
+
+// Abre uma análise pelo link único (?a=código). Gera uma chave nova para a pessoa poder marcar interesse e pedir atendimento.
+async function ver(body: any, o: string | null) {
+  const t = String(body.a ?? "");
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return json({ erro: "Link inválido." }, 404, o);
+  const { data: s } = await sb.from("simulacoes_compra").select("id, resultado, primeiro_nome, renda, criado_em").eq("link_token", t).maybeSingle();
+  if (!s || Date.now() - Date.parse(s.criado_em) > DIAS_LINK * 864e5) return json({ erro: "Esta análise expirou. Faça uma nova simulação ou fale comigo pelo WhatsApp." }, 404, o);
+  const chave = segredo();
+  await sb.from("simulacoes_compra").update({ chave_hash: await sha(chave) }).eq("id", s.id);
+  return json({ id: s.id, chave, link: linkDe(t), nome: s.primeiro_nome, renda: s.renda, compartilhado: true, ...s.resultado }, 200, o);
 }
 
 async function consentimento(body: any, o: string | null) {
@@ -361,6 +378,7 @@ Deno.serve(async (req) => {
     if (body.acao === "consentimento") return await consentimento(body, o);
     if (body.acao === "interesse") return await interesse(body, o);
     if (body.acao === "atendimento") return await atendimento(body, o);
+    if (body.acao === "ver") return await ver(body, o);
     return json({ erro: "ação desconhecida" }, 400, o);
   } catch (e) {
     console.error("simulador", (e as Error).message); // só a mensagem técnica, nunca o corpo da requisição
