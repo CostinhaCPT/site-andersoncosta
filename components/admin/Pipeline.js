@@ -7,9 +7,10 @@ import { CANAIS, CREDITOS, dataCurta, dataHora, deLocal, FAIXAS, fone, paraLocal
 import { NovaVisita } from './Agenda';
 import { CamposExtras, LinhaDoTempo, Tarefas } from './Contatos';
 import { ConversaWhats } from './ResponderWhats';
+import SimulacoesLead from './SimulacoesLead';
 import { brl, comissao, etapasDo, FUNIS, numero, PROBABILIDADE, rotuloEtapa } from '@/lib/admin/crm';
 
-const COLS = 'id,nome,whatsapp,email,objetivo,regioes,perfil,prazo,motivacao,faixa_investimento,pagamento,tem_imovel_para_vender,decisores,outro_corretor,imoveis_interesse,pontuacao,etapa,motivo_perda,proxima_acao,proxima_acao_em,origem,notas,canal,criado_em,atualizado_em,prazo_compra,credito,faixa_max,depende_venda,decisores_alinhados,motivacao_forte,ultima_atividade,termometro,termometro_faixa,termometro_detalhe,nao_contatar,nao_contatar_motivo,automacao_pausada_ate,contato_id,funil,titulo,valor,comissao_pct,imovel_codigo,fechado_em,campos,contatos(nome,papeis)';
+const COLS = 'id,nome,whatsapp,email,objetivo,regioes,perfil,prazo,motivacao,faixa_investimento,pagamento,tem_imovel_para_vender,decisores,outro_corretor,imoveis_interesse,pontuacao,etapa,motivo_perda,proxima_acao,proxima_acao_em,origem,notas,canal,criado_em,atualizado_em,prazo_compra,credito,faixa_max,depende_venda,decisores_alinhados,motivacao_forte,ultima_atividade,termometro,termometro_faixa,termometro_detalhe,nao_contatar,nao_contatar_motivo,automacao_pausada_ate,contato_id,funil,titulo,valor,comissao_pct,imovel_codigo,fechado_em,campos,telefone_confirmado_em,contatos(nome,papeis)';
 
 export function Termo({ l, curto }) {
   if (l.termometro == null) return null;
@@ -164,6 +165,7 @@ function CartaoLead({ l, etapas, aoAbrir, aoMover }) {
         <b>{(l.funil === 'captacao' && l.titulo) || l.nome || l.titulo || 'Sem nome'} <Termo l={l} curto /></b>
         <small>{canalDe(l)} · {dataCurta(l.criado_em)}</small>
         {l.campos?.simulador?.ultima && <TagSimulador s={l.campos.simulador} />}
+        {l.whatsapp && !l.telefone_confirmado_em && <small className="chip-nao-conf">Telefone não confirmado</small>}
         {l.valor ?<small>{brl(l.valor)}{l.imovel_codigo ? ` · ${l.imovel_codigo}` : ''}</small> : null}
         {(l.faixa_investimento || l.regioes?.length) && <small>{[l.faixa_investimento, (l.regioes || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</small>}
         {l.proxima_acao && <small className={atrasada ? 'adm-atrasada' : ''}>→ {l.proxima_acao}{l.proxima_acao_em ? ` · ${dataCurta(l.proxima_acao_em)}` : ''}</small>}
@@ -251,6 +253,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
               {!novo && !captacao && <Termo l={lead} />}
               <span>{FUNIS[lead.funil || 'compra'].nome}</span>
               {!novo && <span>{canalDe(lead)}</span>}
+              {!novo && lead.whatsapp && !lead.telefone_confirmado_em && <span className="chip-nao-conf" title="A pessoa ainda não mandou mensagem por nenhum WhatsApp. Pode ser número de outra pessoa ou simulação de brincadeira.">Telefone não confirmado</span>}
             </div>
             {!novo && <div className="ficha-atalhos">
               {f.whatsapp ? <button className="zap" onClick={() => irPara('ficha-conversa')}>WhatsApp</button> : <span />}
@@ -298,6 +301,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
           {!novo && f.whatsapp && <div id="ficha-conversa"><ConversaWhats telefone={f.whatsapp} leadId={lead.id} /></div>}
           {!novo && <div id="ficha-tarefas"><Tarefas negocioId={lead.id} contatoId={lead.contato_id} titulo="Tarefas deste negócio" /></div>}
           {!novo && <CuradoriasDoLead leadId={lead.id} />}
+          {!novo && <SimulacoesLead leadId={lead.id} />}
           {!novo && <LinhaDoTempo contatoId={lead.contato_id} negocioIds={[lead.id]} />}
           <div id="ficha-visitas">
               {!novo && (

@@ -241,3 +241,5 @@
 .cx-link-analise small { color: var(--cinza, #3d3d3d); }
 .cx-link-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) { .cx-link-acoes, .cx-link-acoes .cx-btn { width: 100%; } }
+.cx-link-confirma { max-width: 520px; margin: 24px auto; display: flex; flex-direction: column; gap: 14px; }
+.cx-digitos { font: 600 2rem/1 var(--corpo, inherit); letter-spacing: .5em; text-align: center; padding: 14px; border: 1.5px solid var(--preto, #070707); border-radius: 14px; max-width: 240px; }
