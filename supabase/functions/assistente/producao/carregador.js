@@ -15,6 +15,7 @@
 // Ajuste 2026-12-14f: curadoria aprovada vira uma LP por lead (/curadoria/nome-xxxx) com textos no LPMAMA-BR e rastreio; a mensagem da Lu leva o link da pagina.
 // Ajuste 2026-12-14e: "sugerir" le o status atual dos imoveis citados e aceita uma orientacao do Anderson (body.contexto).
 // Ajuste 2026-12-11: acao "sugerir" (so admin) escreve a mensagem que o Anderson manda ao lead a partir de uma tarefa do Meu dia.
+// Ajuste 2026-12-15b (economia): cache de prompt; resumo da manha as 9h (e 18h); sem lembrete de cada tarefa (so de visita); convite de agenda so para tarefa criada por voce e visita.
 // Ajuste 2026-12-15: mensagens para o cliente (sugestao e retomada) nunca citam o codigo do imovel; falam do tipo e bairro com o link do imovel logo depois.
 // createClient e definido pelo stub da funcao (globalThis.__createClient) antes de importar este arquivo.
 globalThis.__saida = (j) => {
@@ -38,6 +39,26 @@ async function __imoveisCliente(txt) {
   } catch (e) { console.error("imoveis cliente", e); return ""; }
 }
 const __REGRA_COD = "\n\nIMOVEIS NA MENSAGEM AO CLIENTE: nunca escreva o codigo do imovel (DM-123 ou AC-0001), porque o cliente nao sabe o que ele significa. Fale do imovel pelo tipo e pelo bairro (por exemplo: a casa geminada no Tifa Martins, o apartamento na Vila Baependi) e coloque o link dele logo depois, uma vez por imovel. O WhatsApp nao aceita texto com hiperlink, entao o link vai escrito por inteiro.";
+// Cache de prompt (economia): as instruções fixas, as ferramentas e o histórico da conversa ficam em cache por 5 min;
+// a parte repetida passa a custar ~10% do preço normal. Não muda nenhuma resposta.
+function __comCache(req) {
+  try {
+    if (Array.isArray(req.tools) && req.tools.length) { const t = req.tools.length - 1; req.tools[t] = { ...req.tools[t], cache_control: { type: "ephemeral" } }; }
+    if (typeof req.system === "string" && req.system) req.system = [{ type: "text", text: req.system }];
+    if (Array.isArray(req.system) && req.system.length) {
+      const k = req.system.length - 1, b = req.system[k], txt = String(b?.text ?? "");
+      const i = txt.indexOf("## Contexto desta conversa");
+      if (i > 2000) req.system.splice(k, 1, { type: "text", text: txt.slice(0, i), cache_control: { type: "ephemeral" } }, { type: "text", text: txt.slice(i) });
+      else if (txt) req.system[k] = { ...b, cache_control: { type: "ephemeral" } };
+    }
+    const ms = req.messages, u = Array.isArray(ms) ? ms[ms.length - 1] : null;
+    if (u) {
+      if (typeof u.content === "string" && u.content) u.content = [{ type: "text", text: u.content, cache_control: { type: "ephemeral" } }];
+      else if (Array.isArray(u.content) && u.content.length) { const k = u.content.length - 1; u.content[k] = { ...u.content[k], cache_control: { type: "ephemeral" } }; }
+    }
+  } catch (e) { console.error("cache", e); }
+  return req;
+}
 globalThis.fetch = async (url, init) => {
   if (!String(url).startsWith("https://api.anthropic.com/v1/messages") || !init?.body) return __fetch(url, init);
   let req; try { req = JSON.parse(init.body); } catch { return __fetch(url, init); }
@@ -48,7 +69,7 @@ globalThis.fetch = async (url, init) => {
     const lista = await __imoveisCliente(JSON.stringify(req.messages ?? ""));
     corpo.system = String(req.system ?? "") + __REGRA_COD + (lista ? "\nImoveis citados (codigo = como falar com o cliente: link):\n" + lista : "");
   }
-  return __fetch(url, { ...init, body: JSON.stringify(corpo) });
+  return __fetch(url, { ...init, body: JSON.stringify(__comCache(corpo)) });
 };
 const URL_PACOTE = "https://ngvnlaxtstjqmsoillne.supabase.co/storage/v1/object/public/fontes-fn/ast-k3/ast-9a8deb9923e8.js";
 const SHA = "9a8deb9923e88bbb81227aecfd24eb55dc3e759db5c2ebc2c880a5976cdd007e";
@@ -308,6 +329,9 @@ const REAQ_MANHA = String.raw`    } catch (e) { console.error("kit marketplace",
     try { out.reaquecer = await reaquecerGerar(8); } catch (e) { console.error("reaquecer manha", e); }
 `;
 const AJUSTES = [
+  ['m >= 7 * 60 + 30 && m < 10 * 60', 'm >= 9 * 60 && m < 11 * 60', 1],
+  ['.not("origem", "like", "pente_fino%").not("origem", "like", "lu-pedido-%").limit(20);', '.not("origem", "like", "pente_fino%").not("origem", "like", "lu-pedido-%").eq("origem", "__sem_lembrete_de_tarefa__").limit(20);', 1],
+  ['is("concluida_em", null).gte("vence_em", new Date(agora).toISOString()).limit(40);', 'is("concluida_em", null).eq("origem", "manual").gte("vence_em", new Date(agora).toISOString()).limit(40);', 1],
   ['tool_choice: { type: "tool", name: "textos" },\n      system: "', 'tool_choice: { type: "auto" },\n      system: "Responda somente chamando a ferramenta textos. ', 1],
   ['tool_choice: { type: "tool", name: "resposta" },\n      system: "', 'tool_choice: { type: "auto" },\n      system: "Responda somente chamando a ferramenta resposta. ', 1],
   ['j.content?.find((b) => b.type === "tool_use")?.input ?? {}', 'globalThis.__saida(j)', 2],
