@@ -103,6 +103,18 @@ async function situacaoImoveis(textos: string[], extras: string[]) {
   return (data ?? []).map((i: any) => `${i.codigo} | ${i.titulo} | ${i.bairro ?? ""} | R$ ${Number(i.preco ?? 0).toLocaleString("pt-BR")} | ${i.status === "disponivel" ? "disponível" : i.status === "reservado" ? "RESERVADO" : "VENDIDO OU INDISPONÍVEL, não oferecer"}${i.slug ? " | link: https://andersoncostaimoveis.com.br/imovel/" + i.slug + "/" : ""}`).join("\n") || "nenhum imóvel encontrado";
 }
 
+// Economia: a leitura das conversas (resumir e classificar) usa o modelo mais barato (Haiku); mensagens para cliente seguem no Sonnet
+let MODELO_BARATO = "";
+async function modeloBarato() {
+  if (MODELO_BARATO) return MODELO_BARATO;
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01" } });
+    const ids = ((await r.json())?.data ?? []).map((m: any) => m.id);
+    MODELO_BARATO = ids.find((i: string) => i.includes("haiku")) ?? "claude-sonnet-4-6";
+  } catch { MODELO_BARATO = "claude-sonnet-4-6"; }
+  return MODELO_BARATO;
+}
+
 async function analisar(leadId: string) {
   const { data: lead } = await sb.from("leads").select("id, nome, whatsapp, etapa, regioes, perfil, faixa_max, faixa_investimento, motivacao, motivacao_forte, prazo_compra, credito, pagamento, depende_venda, decisores, decisores_alinhados, imoveis_interesse, outro_corretor, proxima_acao, proxima_acao_em, termometro, origem, imovel_codigo, notas, contato_id").eq("id", leadId).maybeSingle();
   if (!lead) throw new Error("lead não encontrado");
@@ -122,7 +134,7 @@ async function analisar(leadId: string) {
     method: "POST",
     headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: "claude-sonnet-4-6", max_tokens: 1800, tools: [FERRAMENTA], tool_choice: { type: "tool", name: "analise" }, system: SISTEMA,
+      model: await modeloBarato(), max_tokens: 1800, tools: [FERRAMENTA], tool_choice: { type: "tool", name: "analise" }, system: SISTEMA,
       messages: [{ role: "user", content: `Agora: ${agoraBr()} (horário de Brasília).\n\nFicha atual do lead: ${JSON.stringify(ficha)}\n\nSituação atual dos imóveis citados (vale mais que a conversa; não sugira oferecer imóvel vendido ou indisponível):\n${situacao}\n\nConversa (mais antiga primeiro):\n${hist(ms)}` }],
     }),
   });
