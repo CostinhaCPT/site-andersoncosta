@@ -716,3 +716,41 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .resp-janela.off::before { background: #d98a00; }
 .conv-msgs { max-height: 380px; overflow-y: auto; margin-bottom: 10px; }
 @media (max-width: 640px) { .resp-linha .adm-btn { width: 100%; } .conv-msgs { max-height: 320px; } }
+
+/* Ajuda: manual, Pergunte ao admin, Novidades e botão "?" de cada tela */
+.aj-abas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.aj-abas button { min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--linha); background: #fff; font: 600 .9rem var(--corpo); cursor: pointer; }
+.aj-abas button.on { background: var(--preto); color: #fff; border-color: var(--preto); }
+.aj-busca { margin-bottom: 12px; }
+.aj-secao { background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+.aj-secao > summary { cursor: pointer; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.aj-secao > summary::-webkit-details-marker { display: none; }
+.aj-secao > summary small { color: var(--cinza); font-size: .88rem; line-height: 1.45; }
+.aj-secao h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 6px; color: var(--cinza); }
+.aj-secao ol, .aj-secao ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: .92rem; line-height: 1.5; }
+.aj-dicas li::marker { color: var(--whats); }
+.aj-faq { border-top: 1px solid var(--linha); padding: 8px 0; font-size: .92rem; }
+.aj-faq summary { cursor: pointer; font-weight: 600; }
+.aj-faq p { margin: 6px 0 0; color: var(--cinza); line-height: 1.5; }
+.aj-chat { background: #fff; border: 1px solid var(--linha); border-radius: 12px; display: flex; flex-direction: column; min-height: 360px; max-height: 70vh; }
+.aj-chat.compacta { min-height: 260px; max-height: 50vh; }
+.aj-msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.aj-msg { max-width: 88%; padding: 10px 12px; border-radius: 12px; font-size: .92rem; line-height: 1.5; white-space: pre-wrap; }
+.aj-msg.eu { align-self: flex-end; background: var(--preto); color: #fff; }
+.aj-msg.ia { align-self: flex-start; background: #f3f3f1; }
+.aj-sug { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.aj-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--linha); }
+.aj-form input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; }
+.aj-novidades { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.aj-novidades li { display: flex; gap: 12px; background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px; }
+.aj-novidades li small { margin-left: 8px; color: var(--cinza); }
+.aj-novidades li p { margin: 4px 0 0; font-size: .9rem; line-height: 1.5; color: var(--cinza); }
+.aj-tipo { flex: 0 0 auto; align-self: flex-start; font: 700 .72rem var(--corpo); text-transform: uppercase; letter-spacing: .05em; padding: 4px 8px; border-radius: 999px; background: #eef6f0; color: var(--whats); }
+.aj-tipo.t-melhoria { background: #eef1f8; color: #2b4c9a; }
+.aj-tipo.t-correcao { background: #fbf1e6; color: #9a5a12; }
+.aj-fab { position: fixed; right: 20px; bottom: 20px; z-index: 40; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--preto); background: #fff; font: 700 1.1rem var(--corpo); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.aj-gaveta-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.3); display: flex; justify-content: flex-end; }
+.aj-gaveta { width: min(460px, 100%); height: 100%; background: #f6f6f4; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.aj-gaveta-topo { display: flex; justify-content: space-between; align-items: center; }
+.aj-gaveta h3 { margin: 6px 0 0; font-size: .95rem; }
+@media (max-width: 900px) { .aj-fab { bottom: 84px; right: 14px; } }
