@@ -153,8 +153,9 @@ function Reaquecer() {
   const [gerando, setGerando] = useState(false);
   const [msg, setMsg] = useState('');
   const carregar = useCallback(async () => {
-    const { data } = await sb().from('reaquecer_fila').select('id, nome, telefone, canal, motivo, mensagem, toque, criado_em').eq('status', 'sugerido').order('criado_em', { ascending: true }).limit(20);
-    setItens(data || []);
+    const { data } = await sb().from('reaquecer_fila').select('id, lead_id, nome, telefone, canal, motivo, mensagem, toque, tipo, criado_em').eq('status', 'sugerido').order('criado_em', { ascending: true }).limit(30);
+    // Follow-ups de conversas recentes primeiro; leads parados há mais tempo depois
+    setItens((data || []).sort((a, b) => (a.tipo === 'followup' ? 0 : 1) - (b.tipo === 'followup' ? 0 : 1)));
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
   const gerar = async () => {
@@ -167,8 +168,8 @@ function Reaquecer() {
   if (itens === null) return null;
   return (
     <div className="adm-bloco" id="dia-reaq">
-      <h2>Reaquecer leads parados {itens.length > 0 && <span className="adm-badge">{itens.length}</span>}</h2>
-      <p className="adm-sub">A Lu leu cada conversa e escreveu a retomada do ponto em que parou. Confira, ajuste se quiser e envie do seu WhatsApp. Ela prepara novos toda manhã.</p>
+      <h2>Follow-ups e retomadas {itens.length > 0 && <span className="adm-badge">{itens.length}</span>}</h2>
+      <p className="adm-sub">Cada mensagem foi escrita a partir da conversa. Follow-up: o cliente sumiu há algumas horas (toques em 4 h, 1 dia e 3 dias). Retomada: lead parado há mais tempo. Confira, ajuste se quiser e envie: nada sai sem o seu toque.</p>
       <div className="dia-lista">{itens.map((x) => <ReaquecerItem key={x.id} x={x} aoMarcar={marcar} />)}</div>
       <div className="dia-acoes"><button className="adm-link" disabled={gerando} onClick={gerar}>{gerando ? 'A Lu está lendo as conversas…' : 'Preparar mais agora'}</button>{msg && <small className="adm-sub">{msg}</small>}</div>
     </div>
@@ -181,8 +182,8 @@ function ReaquecerItem({ x, aoMarcar }) {
   return (
     <div className="dia-dec">
       <div className="dia-dec-corpo">
-        <b>{x.nome || 'Lead'}{x.toque > 1 && <span className="adm-tag">{x.toque}º toque</span>}</b>
-        <small>{x.motivo}{x.canal === 'whatsapp' ? ' · veio pelo número do site' : ''}</small>
+        <b>{x.nome || fone || 'Lead'}{x.tipo === 'followup' ? <span className="adm-tag">Follow-up {x.toque}/3</span> : x.toque > 1 && <span className="adm-tag">{x.toque}º toque</span>}</b>
+        <small>{String(x.motivo || '').replace(/^Follow-up \d\/3 · /, '')}{x.canal === 'whatsapp' ? ' · veio pelo número do site' : ''}</small>
         <textarea className="dia-dec-texto" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem de retomada" />
       </div>
       <div className="dia-dec-acoes">
