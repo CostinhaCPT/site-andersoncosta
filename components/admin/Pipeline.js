@@ -6,6 +6,7 @@ import { ETAPAS } from '@/lib/admin/opcoes';
 import { CANAIS, CREDITOS, dataCurta, dataHora, deLocal, FAIXAS, fone, paraLocal, PRAZOS, soNumeros, STATUS_VISITA } from '@/lib/admin/ia';
 import { NovaVisita } from './Agenda';
 import { CamposExtras, LinhaDoTempo, Tarefas } from './Contatos';
+import { ConversaWhats } from './ResponderWhats';
 import { brl, comissao, etapasDo, FUNIS, numero, PROBABILIDADE, rotuloEtapa } from '@/lib/admin/crm';
 
 const COLS = 'id,nome,whatsapp,email,objetivo,regioes,perfil,prazo,motivacao,faixa_investimento,pagamento,tem_imovel_para_vender,decisores,outro_corretor,imoveis_interesse,pontuacao,etapa,motivo_perda,proxima_acao,proxima_acao_em,origem,notas,canal,criado_em,atualizado_em,prazo_compra,credito,faixa_max,depende_venda,decisores_alinhados,motivacao_forte,ultima_atividade,termometro,termometro_faixa,termometro_detalhe,nao_contatar,nao_contatar_motivo,automacao_pausada_ate,contato_id,funil,titulo,valor,comissao_pct,imovel_codigo,fechado_em,campos,contatos(nome,papeis)';
@@ -252,7 +253,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
               {!novo && <span>{canalDe(lead)}</span>}
             </div>
             {!novo && <div className="ficha-atalhos">
-              {f.whatsapp ? <a className="zap" href={`https://wa.me/${f.whatsapp}`} target="_blank" rel="noopener">WhatsApp</a> : <span />}
+              {f.whatsapp ? <button className="zap" onClick={() => irPara('ficha-conversa')}>WhatsApp</button> : <span />}
               {f.whatsapp ? <a href={`tel:+${f.whatsapp}`}>Ligar</a> : <span />}
               <button onClick={() => irPara('ficha-tarefas')}>Tarefa</button>
               <button onClick={() => { setNovaVisita(true); irPara('ficha-visitas'); }}>Visita</button>
@@ -294,6 +295,7 @@ function Lead({ lead, aoFechar, aoAbrirContato }) {
               <label className="adm-campo"><span>Quando</span><input type="datetime-local" value={f.proximaEm} onChange={set('proximaEm')} /></label>
             </div>
           </div>
+          {!novo && f.whatsapp && <div id="ficha-conversa"><ConversaWhats telefone={f.whatsapp} leadId={lead.id} /></div>}
           {!novo && <div id="ficha-tarefas"><Tarefas negocioId={lead.id} contatoId={lead.contato_id} titulo="Tarefas deste negócio" /></div>}
           {!novo && <CuradoriasDoLead leadId={lead.id} />}
           {!novo && <LinhaDoTempo contatoId={lead.contato_id} negocioIds={[lead.id]} />}
