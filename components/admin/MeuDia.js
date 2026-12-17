@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { chamarFuncao, fone, hora } from '@/lib/admin/ia';
 import { rotuloEtapa } from '@/lib/admin/crm';
-import Semaforo from './Semaforo';
 
 const amanha8 = () => { const d = new Date(Date.now() + 864e5); const ymd = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); return new Date(`${ymd}T08:00:00-03:00`).toISOString(); };
 const haQuanto = (d) => { const h = Math.round((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? 'agora há pouco' : h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia${h >= 48 ? 's' : ''}`; };
@@ -15,9 +14,8 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
   const [f, setF] = useState(null);
   const [erro, setErro] = useState('');
   const [feitasHoje, setFeitasHoje] = useState(0);
-  const [checando, setChecando] = useState(false);
   const carregar = useCallback(async () => {
-    setErro(''); setChecando(true);
+    setErro('');
     try {
       const r = await chamarFuncao('assistente', { acao: 'fila' });
       setF(r); aoMudar?.(r.total);
@@ -25,7 +23,6 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
     const ini = new Date(); ini.setHours(0, 0, 0, 0);
     const { count } = await sb().from('tarefas').select('id', { count: 'exact', head: true }).gte('concluida_em', ini.toISOString());
     setFeitasHoje(count || 0);
-    setChecando(false);
   }, [aoMudar]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -64,15 +61,10 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
           <h1>{saudacao}, Anderson</h1>
           <p className="adm-sub">{f.total ? `Faltam ${f.total} para zerar o dia` : 'Dia zerado. Excelente!'}{feitasHoje ? ` · ${feitasHoje} feita${feitasHoje > 1 ? 's' : ''} hoje` : ''}</p>
         </div>
-        <div className="sem-checar">
-          <button className="adm-btn adm-primario" disabled={checando} onClick={carregar}>{checando ? 'Checando…' : 'Checar agora'}</button>
-          <small>{checando ? 'lendo tarefas, conversas e agenda' : `checado às ${hora(f.gerado_em || new Date())}`}</small>
-        </div>
+        <button className="adm-btn" onClick={carregar}>Atualizar</button>
       </div>
       <div className="dia-barra"><span style={{ width: `${pct}%` }} /></div>
       {erro && <p className="adm-erro">{erro}</p>}
-
-      <Semaforo key={f.gerado_em} f={f} aoAbrirNegocio={aoAbrirNegocio} aoAbrirConversa={aoAbrirConversa} aoIr={aoIr} />
 
       {decisoes.length > 0 && (
         <div className="dia-decisoes">
