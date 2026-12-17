@@ -761,3 +761,27 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .sim-acoes { display: flex; gap: 12px; }
 .sim-ok { color: var(--whats); font-weight: 600; }
 .sim-off { color: #9a5a12; font-weight: 600; }
+
+/* Semáforo do Meu dia: vermelho fazer agora, amarelo resolver hoje, verde em dia */
+.adm-dia { --sem-r: #c0392b; --sem-y: #d99a1e; --sem-g: #1a7f4b; }
+.sem-checar { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.sem-checar small { font-size: .74rem; color: var(--texto-2); }
+.sem { margin: 0 0 18px; }
+.sem-luzes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sem-luz { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 14px 16px; min-height: 44px; border: 1px solid var(--linha); border-radius: 12px; background: #fff; color: var(--texto); text-align: left; font-family: var(--corpo); cursor: pointer; }
+.sem-luz i { grid-row: span 2; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
+.sem-luz b { font: 400 2rem/1.05 var(--titulo); letter-spacing: .02em; }
+.sem-luz span { grid-column: 2; font-size: .68rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.sem-luz small { display: none; }
+.sem-luz.on { background: var(--preto); border-color: var(--preto); color: #fff; }
+.sem-luz:focus-visible { outline: 2px solid var(--preto); outline-offset: 2px; }
+.sem-r { --c: var(--sem-r); } .sem-y { --c: var(--sem-y); } .sem-g { --c: var(--sem-g); }
+.sem-lista { margin-top: 10px; background: #fff; border: 1px solid var(--linha); border-top: 3px solid var(--c); border-radius: 12px; padding: 6px 14px; }
+.sem-lista > .adm-sub { margin: 10px 0; }
+.sem-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
+.sem-item:last-child { border-bottom: 0; }
+.sem-item > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.sem-item .sem-q { font-weight: 600; color: var(--texto-2); }
+.sem-trecho { font-style: italic; }
+@media (min-width: 640px) { .sem-luz small { display: block; grid-column: 2; font-size: .74rem; color: var(--texto-2); } .sem-luz.on small { color: var(--prata); } }
+@media (max-width: 520px) { .sem-luz { padding: 12px; column-gap: 8px; } .sem-luz b { font-size: 1.5rem; } .dia-topo { flex-wrap: wrap; } .sem-checar { align-items: stretch; width: 100%; } }
