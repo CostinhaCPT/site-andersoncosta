@@ -18,4 +18,3 @@ Revisão marcada para quinta, 10/12, 11h20 (tarefa no admin e evento na agenda).
 - [ ] Levar os ajustes inline da `atendimento` (lista `NOVOS`: fotos e ficha completa) para `supabase/functions/atendimento/` no repositório.
 - [ ] Textos escritos sobre as fotos de alguns imóveis da Domus (ex.: DM-672): remover imóvel a imóvel.
 - [ ] Apagar funções de diagnóstico antigas se não forem mais usadas (`diag-env`, `diag-capi-wa`, `sonda-rede`, `tmp-receber-texto`).
-- [ ] Registrar na tabela `novidades` a linha do semáforo do Meu dia ("Meu dia ganhou o semáforo: vermelho, amarelo e verde, com o botão Checar agora no topo").
