@@ -8,7 +8,6 @@ import Semaforo from './Semaforo';
 
 const amanha8 = () => { const d = new Date(Date.now() + 864e5); const ymd = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); return new Date(`${ymd}T08:00:00-03:00`).toISOString(); };
 const haQuanto = (d) => { const h = Math.round((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? 'agora há pouco' : h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia${h >= 48 ? 's' : ''}`; };
-const TETO_DECISOES = 5;
 const quando = (x) =>(x.atrasada ? `atrasada desde ${new Date(x.quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : hora(x.quando));
 
 export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar }) {
@@ -44,18 +43,21 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
   const dataLonga = new Date().toLocaleDateString('pt-BR', { ...tz, weekday: 'long', day: 'numeric', month: 'long' });
   const agenda = [...f.agora, ...f.hoje].filter((x) => x.quando && new Date(x.quando).toLocaleDateString('en-CA', tz) === hojeYmd)
     .sort((x, y) => String(x.quando).localeCompare(String(y.quando)));
-  const atrasadas = f.agora.filter((x) => x.atrasada).length;
-  // Teto de decisões por vez: atrasadas primeiro, depois as de prioridade alta, depois por horário.
-  const decisoes = [...f.agora]
-    .sort((a, b) => (Number(!!b.atrasada) - Number(!!a.atrasada)) || (Number(!!b.alta) - Number(!!a.alta)) || String(a.quando).localeCompare(String(b.quando)))
-    .slice(0, TETO_DECISOES);
-  const ir = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const kpis = [
-    ['dia-agora', 'Para agora', f.agora.length, atrasadas ? `${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}` : 'nada atrasado'],
-    ['dia-cur', 'Curadorias para validar', (f.curadorias || []).length, 'a Lu espera seu ok'],
-    ['dia-perg', 'Perguntas sobre imóveis', f.perguntas.reduce((n, g) => n + g.itens.length, 0), 'clientes aguardando'],
-    ['dia-esf', 'Esfriando', f.esfriando.length, 'sem contato há 2+ dias'],
-  ];
+  // Semáforo: vermelho = cliente esperando, atrasada, prioridade alta ou visita sem confirmar; amarelo = resto do "agora"; verde = mais tarde hoje.
+  // Ordem dentro de cada cor: atrasadas, depois alta, depois horário.
+  const ordem = [...f.agora].sort((a, b) => (Number(!!b.atrasada) - Number(!!a.atrasada)) || (Number(!!b.alta) - Number(!!a.alta)) || String(a.quando).localeCompare(String(b.quando)));
+  const urgente = (x) => x.atrasada || x.alta || (x.tipo === 'visita' && x.status === 'solicitada');
+  const grupos = { r: [...esperando.map((c) => ({ ...c, tipo: 'conversa' })), ...ordem.filter(urgente)], y: ordem.filter((x) => !urgente(x)), g: f.hoje };
+  const extras = [
+    { id: 'dia-cur', n: (f.curadorias || []).length, t: ['curadoria para validar', 'curadorias para validar'] },
+    { id: 'dia-perg', n: f.perguntas.reduce((n, g) => n + g.itens.length, 0), t: ['cliente com pergunta sobre imóvel', 'clientes com pergunta sobre imóvel'] },
+    { id: 'dia-esf', n: f.esfriando.length, t: ['lead esfriando', 'leads esfriando'] },
+  ].filter((e) => e.n > 0).map((e) => ({ ...e, t: e.t[e.n > 1 ? 1 : 0] }));
+  const cartao = (x, cor) => x.tipo === 'conversa'
+    ? <Conversa key={`c${x.id}`} c={x} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />
+    : cor === 'g'
+      ? <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />
+      : <Decisao key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />;
   return (
     <section className="adm-pagina adm-dia">
       <div className="dia-topo">
@@ -72,32 +74,10 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
       <div className="dia-barra"><span style={{ width: `${pct}%` }} /></div>
       {erro && <p className="adm-erro">{erro}</p>}
 
-      <Semaforo key={f.gerado_em} f={f} aoAbrirNegocio={aoAbrirNegocio} aoAbrirConversa={aoAbrirConversa} aoIr={aoIr} />
-
-      {decisoes.length > 0 && (
-        <div className="dia-decisoes">
-          <div className="dia-dec-t">
-            <h2>Decidir agora</h2>
-            <span className="adm-sub">{decisoes.length} de {f.agora.length} · o resto fica na fila abaixo</span>
-          </div>
-          {decisoes.map((x) => <Decisao key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
-        </div>
-      )}
-
-      <div className="dia-kpis">
-        {kpis.map(([id, t, n, sub], i) => (
-          <button key={id} className={i === 0 ? 'escuro' : ''} disabled={!n} onClick={() => ir(id)}>
-            <span>{t}</span><b>{n}</b><small>{sub}</small>
-          </button>
-        ))}
-      </div>
+      <Semaforo key={f.gerado_em} grupos={grupos} extras={extras} render={cartao} />
 
       <div className="dia-grade">
         <div className="dia-principal">
-          <Bloco id="dia-agora" titulo="Agora" sub="Atrasadas, próximas 2 horas e visitas para confirmar" n={f.agora.length}>
-            {f.agora.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
-          </Bloco>
-
           <Bloco id="dia-cur" titulo="Curadorias para validar" sub="A Lu montou com o que o cliente contou. Troque o que quiser e aprove: ela envia e a sua mensagem pessoal fica pronta." n={(f.curadorias || []).length}>
             {(f.curadorias || []).map((c) => <Curadoria key={c.lead?.id} c={c} aoFeito={carregar} aoAbrirNegocio={aoAbrirNegocio} />)}
             {f.curadorias_guardadas > 0 && <p className="adm-sub">Mais {f.curadorias_guardadas} guardada{f.curadorias_guardadas > 1 ? 's' : ''}. Sobem para cá conforme você aprova ou descarta.</p>}
@@ -107,16 +87,9 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
             {f.perguntas.map((g) => <Perguntas key={g.codigo} g={g} aoConcluir={concluir} aoFeito={carregar} />)}
           </Bloco>
 
-          <Bloco titulo="Clientes esperando você" sub="Conversas que estão com você e o cliente foi o último a escrever" n={esperando.length}>
-            {esperando.map((c) => <Conversa key={c.id} c={c} aoAbrir={aoAbrirConversa} aoDevolver={devolver} />)}
-          </Bloco>
-
           <FilaCelular />
           <Reaquecer />
 
-          <Bloco titulo="Mais tarde hoje" n={f.hoje.length}>
-            {f.hoje.map((x) => <Item key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
-          </Bloco>
           {!f.total && <div className="adm-bloco"><h2>Tudo em dia</h2><p className="adm-sub">Bom momento para revisar o Pipeline ou gravar conteúdo.</p></div>}
         </div>
 

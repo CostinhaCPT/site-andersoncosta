@@ -776,12 +776,8 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .sem-luz.on { background: var(--preto); border-color: var(--preto); color: #fff; }
 .sem-luz:focus-visible { outline: 2px solid var(--preto); outline-offset: 2px; }
 .sem-r { --c: var(--sem-r); } .sem-y { --c: var(--sem-y); } .sem-g { --c: var(--sem-g); }
-.sem-lista { margin-top: 10px; background: #fff; border: 1px solid var(--linha); border-top: 3px solid var(--c); border-radius: 12px; padding: 6px 14px; }
-.sem-lista > .adm-sub { margin: 10px 0; }
-.sem-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
-.sem-item:last-child { border-bottom: 0; }
-.sem-item > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
-.sem-item .sem-q { font-weight: 600; color: var(--texto-2); }
-.sem-trecho { font-style: italic; }
+.sem-lista { margin-top: 10px; background: #fff; border: 1px solid var(--linha); border-top: 3px solid var(--c); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.sem-lista > .adm-sub { margin: 4px; }
 @media (min-width: 640px) { .sem-luz small { display: block; grid-column: 2; font-size: .74rem; color: var(--texto-2); } .sem-luz.on small { color: var(--prata); } }
 @media (max-width: 520px) { .sem-luz { padding: 12px; column-gap: 8px; } .sem-luz b { font-size: 1.5rem; } .dia-topo { flex-wrap: wrap; } .sem-checar { align-items: stretch; width: 100%; } }
+.sem-extras { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 2px 4px; }
