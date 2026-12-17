@@ -331,7 +331,7 @@ const REAQ_MANHA = String.raw`    } catch (e) { console.error("kit marketplace",
 const AJUSTES = [
   ['m >= 7 * 60 + 30 && m < 10 * 60', 'm >= 9 * 60 && m < 11 * 60', 1],
   ['.not("origem", "like", "pente_fino%").not("origem", "like", "lu-pedido-%").limit(20);', '.not("origem", "like", "pente_fino%").not("origem", "like", "lu-pedido-%").eq("origem", "__sem_lembrete_de_tarefa__").limit(20);', 1],
-  ['is("concluida_em", null).gte("vence_em", new Date(agora).toISOString()).limit(40);', 'is("concluida_em", null).eq("origem", "manual").gte("vence_em", new Date(agora).toISOString()).limit(40);', 1],
+  ['is("concluida_em", null).gte("vence_em", new Date(agora).toISOString()).limit(40);', 'is("concluida_em", null).or("origem.eq.manual,origem.like.lu-ligacao-*").gte("vence_em", new Date(agora).toISOString()).limit(40);', 1],
   ['tool_choice: { type: "tool", name: "textos" },\n      system: "', 'tool_choice: { type: "auto" },\n      system: "Responda somente chamando a ferramenta textos. ', 1],
   ['tool_choice: { type: "tool", name: "resposta" },\n      system: "', 'tool_choice: { type: "auto" },\n      system: "Responda somente chamando a ferramenta resposta. ', 1],
   ['j.content?.find((b) => b.type === "tool_use")?.input ?? {}', 'globalThis.__saida(j)', 2],
