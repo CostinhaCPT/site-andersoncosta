@@ -18,6 +18,7 @@ import Artigos from './Artigos';
 import MeuDia from './MeuDia';
 import PotencialPagina from './PotencialPagina';
 import RoteiroVisita from './RoteiroVisita';
+import Previsao from './Previsao';
 import Ajuda, { AjudaDaTela, useNovidadesNaoVistas } from './Ajuda';
 
 export default function Admin() {
@@ -41,7 +42,7 @@ export default function Admin() {
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin/' }).catch(() => {});
     const q = new URLSearchParams(window.location.search).get('aba');
-    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'potencial', 'visita', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config', 'ajuda'].includes(q)) setAba(q);
+    if (q && ['dia', 'avisos', 'imoveis', 'pipeline', 'negocios', 'potencial', 'visita', 'contatos', 'tarefas', 'agenda', 'lps', 'estudio', 'blog', 'anuncios', 'relatorios', 'whats', 'config', 'ajuda'].includes(q)) setAba(q);
     // Link direto para um negócio (?aba=pipeline&lead=ID), usado nos lembretes e resumos da Lu
     const lead = new URLSearchParams(window.location.search).get('lead');
     if (lead && /^[0-9a-f-]{36}$/i.test(lead)) { setAbrirLead(lead); setAba('pipeline'); }
@@ -101,6 +102,7 @@ export default function Admin() {
       {aba === 'avisos' && <Avisos key={nonce} aoIr={ir} aoMudar={contarAvisos} />}
       {aba === 'imoveis' && <Imoveis key={nonce} abrirCodigo={abrirImovel} aoAbrir={setAbrirImovel} />}
       {aba === 'pipeline' && <Pipeline key={nonce} abrirId={abrirLead} aoAbrir={setAbrirLead} aoAbrirContato={(id) => { setAbrirContato(id); setAba('contatos'); }} />}
+      {aba === 'negocios' && <Previsao key={nonce} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'potencial' && <PotencialPagina key={nonce} aoAbrirNegocio={(id) => { setAbrirLead(id); setAba('pipeline'); }} />}
       {aba === 'visita' && <RoteiroVisita key={nonce} />}
       {aba === 'contatos' && <Contatos key={nonce} abrirId={abrirContato} aoAbrirNegocio={(id) => { setAbrirLead(id); setAbrirContato(null); setAba('pipeline'); }} />}
@@ -137,6 +139,7 @@ const IC = {
   blog: <path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5" />,
   anuncios: <path d="M3 10v4l12 5V5zM15 9a3 3 0 0 1 0 6M6 14v5h3" />,
   relatorios: <path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6" />,
+  negocios: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   ajuda: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" /></>,
   config: <><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" /></>,
   mais: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -144,7 +147,7 @@ const IC = {
 const Icone = ({ n }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{IC[n]}</svg>;
 
 const GRUPOS = [
-  ['Rotina', [['dia', 'Meu dia'], ['pipeline', 'Pipeline'], ['agenda', 'Agenda'], ['whats', 'WhatsApp'], ['tarefas', 'Tarefas'], ['contatos', 'Contatos'], ['avisos', 'Avisos']]],
+  ['Rotina', [['dia', 'Meu dia'], ['pipeline', 'Pipeline'], ['negocios', 'Negócios'], ['agenda', 'Agenda'], ['whats', 'WhatsApp'], ['tarefas', 'Tarefas'], ['contatos', 'Contatos'], ['avisos', 'Avisos']]],
   ['Imóveis', [['imoveis', 'Imóveis'], ['potencial', 'Potencial'], ['visita', 'Roteiro de visita']]],
   ['Marketing', [['lps', 'Páginas'], ['estudio', 'Estúdio'], ['blog', 'Blog'], ['anuncios', 'Anúncios'], ['relatorios', 'Relatórios']]],
 ];

@@ -761,3 +761,49 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .sim-acoes { display: flex; gap: 12px; }
 .sim-ok { color: var(--whats); font-weight: 600; }
 .sim-off { color: #9a5a12; font-weight: 600; }
+
+/* Negócios: previsão de comissão (barras de uma cor, dica no toque, tabela com os mesmos números) */
+.prev { max-width: 1100px; --prev-barra: #257de0; }
+.prev-filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.prev-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.prev-kpis > div { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--linha); border-radius: 12px; background: #fff; min-width: 0; }
+.prev-kpis span { font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2); }
+.prev-kpis b { font-size: 1.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.prev-kpis small { color: var(--texto-2); font-size: .78rem; }
+.prev-kpis .escuro { background: var(--preto); border-color: var(--preto); color: #fff; }
+.prev-kpis .escuro span, .prev-kpis .escuro small { color: rgba(255,255,255,.75); }
+.prev-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.prev-grade > .adm-bloco { margin-bottom: 14px; min-width: 0; }
+.prev-barra { display: block; background: var(--prev-barra); border-radius: 4px; }
+.prev-h { display: flex; flex-direction: column; gap: 6px; }
+.prev-h-linha { position: relative; display: grid; grid-template-columns: 130px 1fr auto; align-items: center; gap: 10px; min-height: 32px; padding: 2px 4px; border: 0; border-radius: 6px; background: none; font: 400 .84rem var(--corpo); color: var(--texto); text-align: left; cursor: default; }
+.prev-h-linha.on { background: #f4f4f1; }
+.prev-h-rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto-2); }
+.prev-h-trilho { height: 14px; display: flex; }
+.prev-h-trilho .prev-barra { height: 100%; border-radius: 0 4px 4px 0; }
+.prev-h-val { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .8rem; }
+.prev-v { display: flex; align-items: stretch; gap: 6px; height: 200px; padding-top: 8px; border-bottom: 1px solid var(--linha); }
+.prev-v-col { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; border: 0; padding: 0 2px; background: none; border-radius: 6px 6px 0 0; font: 400 .72rem var(--corpo); color: var(--texto-2); cursor: default; }
+.prev-v-col.on { background: #f4f4f1; }
+.prev-v-trilho { flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+.prev-v-trilho .prev-barra { width: min(28px, 70%); border-radius: 4px 4px 0 0; }
+.prev-v-rot { text-align: center; white-space: nowrap; padding-bottom: 4px; }
+.prev-tip { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--preto); color: #fff; font-size: .78rem; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.prev-tabela-caixa { overflow-x: auto; }
+.prev-tabela { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.prev-tabela th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.prev-tabela td { padding: 9px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+.prev-tabela td small { display: block; color: var(--texto-2); font-size: .74rem; }
+.prev-tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prev-tabela tbody tr[tabindex] { cursor: pointer; }
+.prev-tabela tbody tr[tabindex]:hover, .prev-tabela tbody tr[tabindex]:focus { background: #fafaf8; outline: none; }
+@media (max-width: 760px) { .prev-grade { grid-template-columns: 1fr; } .prev-kpis { grid-template-columns: 1fr 1fr; } .prev-filtros { grid-template-columns: 1fr 1fr; } .prev-h-linha { grid-template-columns: 96px 1fr auto; } }
+
+/* Meu dia: filas da pré-venda */
+.pv-filas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pv-filas > .adm-bloco { margin: 0; min-width: 0; }
+.pv-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--linha); }
+.pv-item small { display: block; color: var(--texto-2); font-size: .78rem; }
+.pv-metricas { display: flex; gap: 18px; flex-wrap: wrap; font-size: .84rem; color: var(--texto-2); margin: -4px 0 14px; }
+.pv-metricas b { color: var(--texto); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .pv-filas { grid-template-columns: 1fr; } }

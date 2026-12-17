@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { chamarFuncao, fone, hora } from '@/lib/admin/ia';
 import { rotuloEtapa } from '@/lib/admin/crm';
+import PreVenda from './PreVenda';
 
 const amanha8 = () => { const d = new Date(Date.now() + 864e5); const ymd = d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); return new Date(`${ymd}T08:00:00-03:00`).toISOString(); };
 const haQuanto = (d) => { const h = Math.round((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? 'agora há pouco' : h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} dia${h >= 48 ? 's' : ''}`; };
@@ -75,6 +76,8 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
           {decisoes.map((x) => <Decisao key={x.id} x={x} aoConcluir={concluir} aoAdiar={adiar} aoAbrirNegocio={aoAbrirNegocio} aoIr={aoIr} />)}
         </div>
       )}
+
+      <PreVenda aoAbrirNegocio={aoAbrirNegocio} />
 
       <div className="dia-kpis">
         {kpis.map(([id, t, n, sub], i) => (
