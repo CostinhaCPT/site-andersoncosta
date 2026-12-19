@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sb } from '@/lib/admin/cliente';
 import { chamarAdmin, dataHora, fone } from '@/lib/admin/ia';
 import WhatsMeuNumero from './WhatsMeuNumero';
+import { rotuloEtapa } from '@/lib/admin/crm';
 
 const FAIXA = { manha: 'Manhã 10h-11h', tarde: 'Tarde 17h-18h', noite: 'Noite' };
 const STATUS_FILA = {
@@ -52,7 +53,7 @@ export default function Whatsapp({ abrirId, aoAbrir, aoAbrirNegocio }) {
       </div>
       {!sub && <p className="adm-sub">Abrindo a conversa…</p>}
       {sub === 'meu' && <WhatsMeuNumero aoAbrirNegocio={aoAbrirNegocio} abrirConversaId={abrirId} aoAbrir={aoAbrir} />}
-      {sub === 'conversas' && <Conversas api={api} abrirId={abrirId} aoAbrir={aoAbrir} />}
+      {sub === 'conversas' && <Conversas api={api} abrirId={abrirId} aoAbrir={aoAbrir} aoAbrirNegocio={aoAbrirNegocio} />}
       {sub === 'followup' && <Followup api={api} />}
       {sub === 'travas' && <Travas />}
     </section>
@@ -60,7 +61,7 @@ export default function Whatsapp({ abrirId, aoAbrir, aoAbrirNegocio }) {
 }
 
 // ---------------------------------------------------------------- conversas
-function Conversas({ api, abrirId, aoAbrir }) {
+function Conversas({ api, abrirId, aoAbrir, aoAbrirNegocio }) {
   const [lista, setLista] = useState(null);
   const [aberta, setAberta] = useState(null);
   const carregar = useCallback(() => {
@@ -77,7 +78,7 @@ function Conversas({ api, abrirId, aoAbrir }) {
     sb().from('conversas').select('id,status,atualizado_em,lead_id,contexto,leads(nome,whatsapp,nao_contatar,etapa,termometro_faixa)').eq('id', abrirId).maybeSingle()
       .then(({ data }) => { if (data) setAberta(data); aoAbrir?.(); });
   }, [abrirId, lista]);
-  if (aberta) return <Conversa c={aberta} api={api} aoVoltar={() => { setAberta(null); carregar(); }} />;
+  if (aberta) return <Conversa c={aberta} api={api} aoAbrirNegocio={aoAbrirNegocio} aoVoltar={() => { setAberta(null); carregar(); }} />;
   if (!lista) return <p className="adm-sub">Carregando…</p>;
   if (!lista.length) return <p className="adm-sub">Nenhuma conversa no WhatsApp ainda. Quando o número oficial estiver ligado, elas aparecem aqui.</p>;
   return (
@@ -98,7 +99,7 @@ function Conversas({ api, abrirId, aoAbrir }) {
   );
 }
 
-function Conversa({ c, api, aoVoltar }) {
+function Conversa({ c, api, aoVoltar, aoAbrirNegocio }) {
   const [msgs, setMsgs] = useState([]);
   const [status, setStatus] = useState(c.status);
   const [texto, setTexto] = useState('');
@@ -135,6 +136,9 @@ function Conversa({ c, api, aoVoltar }) {
           {status === 'anderson'
             ? <button className="adm-btn" onClick={() => mudar('bot')}>Devolver ao robô</button>
             : <button className="adm-btn adm-primario" onClick={() => mudar('anderson')}>Assumir conversa</button>}
+          {c.lead_id
+            ? <button className="adm-btn" onClick={() => aoAbrirNegocio?.(c.lead_id)} title="Abrir o card deste cliente no Pipeline">Abrir negócio{c.leads?.etapa ? ` · ${rotuloEtapa(c.leads.etapa)}` : ''}</button>
+            : <small className="adm-sub">Sem negócio ainda: a Lu cria quando a pessoa deixa o contato.</small>}
           {c.leads?.whatsapp && <a className="adm-btn adm-whats" href={`https://wa.me/${c.leads.whatsapp}`} target="_blank" rel="noopener">Meu WhatsApp</a>}
         </div>
       </div>
