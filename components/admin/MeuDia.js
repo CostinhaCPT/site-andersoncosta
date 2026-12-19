@@ -26,6 +26,18 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
     setFeitasHoje(count || 0);
   }, [aoMudar]);
   useEffect(() => { carregar(); }, [carregar]);
+  // Atualizar: arruma a fila antes de recarregar (uma ação por lead, sem follow-up repetido nem cadastro duplicado)
+  const [arrumado, setArrumado] = useState('');
+  const [arrumando, setArrumando] = useState(false);
+  const atualizar = async () => {
+    setArrumando(true); setArrumado('');
+    try {
+      const { data } = await sb().rpc('meu_dia_reconciliar');
+      const n = (data?.tarefas_unificadas || 0) + (data?.followups_retirados || 0) + (data?.cadastros_juntados || 0);
+      setArrumado(n ? `Arrumei ${n} item(s) repetido(s): ${data.tarefas_unificadas || 0} tarefa(s) unificada(s), ${data.followups_retirados || 0} follow-up(s) retirado(s), ${data.cadastros_juntados || 0} cadastro(s) juntado(s).` : 'Fila conferida: nada repetido.');
+    } catch { setArrumado(''); }
+    await carregar(); setArrumando(false);
+  };
 
   const concluir = async (id) => { await sb().from('tarefas').update({ concluida_em: new Date().toISOString() }).eq('id', id); carregar(); };
   const adiar = async (id, iso) => { await sb().from('tarefas').update({ vence_em: iso }).eq('id', id); carregar(); };
@@ -62,9 +74,10 @@ export default function MeuDia({ aoAbrirNegocio, aoAbrirConversa, aoIr, aoMudar 
           <h1>{saudacao}, Anderson</h1>
           <p className="adm-sub">{f.total ? `Faltam ${f.total} para zerar o dia` : 'Dia zerado. Excelente!'}{feitasHoje ? ` · ${feitasHoje} feita${feitasHoje > 1 ? 's' : ''} hoje` : ''}</p>
         </div>
-        <button className="adm-btn" onClick={carregar}>Atualizar</button>
+        <button className="adm-btn" onClick={atualizar} disabled={arrumando}>{arrumando ? 'Conferindo…' : 'Atualizar'}</button>
       </div>
       <div className="dia-barra"><span style={{ width: `${pct}%` }} /></div>
+      {arrumado && <p className="adm-msg" role="status">{arrumado}</p>}
       {erro && <p className="adm-erro">{erro}</p>}
 
       {decisoes.length > 0 && (
