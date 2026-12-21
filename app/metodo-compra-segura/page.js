@@ -11,7 +11,7 @@ export default function P() {
       <div className="passos" style={{ marginTop: 0 }}>
         <div className="passo"><span className="n">01 · CURADORIA</span><h3>Os 3 que fazem sentido</h3><p>Antes de mostrar qualquer imóvel, entendo a rotina da família: escola, trabalho, quantos carros, se precisam de quintal, quanto querem investir. Com isso, seleciono os 3 imóveis que realmente atendem, incluindo opções fora do site.</p></div>
         <div className="passo"><span className="n">02 · ANÁLISE DE COMPRA</span><h3>Os números na mesa</h3><p>Para cada imóvel: preço por m² comparado ao bairro, simulação de financiamento e checklist dos documentos que precisam ser conferidos. Os custos de compra eu passo por escrito na nossa conversa.</p></div>
-        <div className="passo"><span className="n">03 · VISITA COMIGO</span><h3>O que é bom e o que pesa</h3><p>Antes de visitar, a gente conversa por mensagem, ligação ou num café. Depois eu vou junto em cada visita e mostro, no próprio imóvel, os pontos fortes e os pontos de atenção. Você não perde tempo com o que não serve.</p></div>
+        <div className="passo"><span className="n">03 · VISITA COMIGO</span><h3>Eu vou junto</h3><p>Antes de visitar, a gente conversa por mensagem, ligação ou num café. Depois eu vou junto em cada visita, mostro o imóvel pessoalmente e respondo cada dúvida ali mesmo. Você não perde tempo com o que não serve.</p></div>
       </div>
     </div></section>
     <section className="sec cinza-bg"><div className="wrap duas-col">

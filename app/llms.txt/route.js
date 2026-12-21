@@ -19,7 +19,7 @@ export function GET() {
     '## Catálogo hoje',
     `- ${imoveis.length} imóveis à venda (${[...tipos].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(', ')}).`,
     precos.length ? `- Preços de ${brl(precos[0])} a ${brl(precos[precos.length - 1])}; metade custa até ${brl(precos[Math.floor(precos.length / 2)])}.` : '',
-    '- Cada ficha traz: preço, área, quartos, suítes, vagas, o que o imóvel tem de bom, o que merece atenção, o preço do m² comparado à mediana do bairro e uma simulação de financiamento.',
+    '- Cada ficha traz: preço, área, quartos, suítes, vagas, o que o imóvel tem de melhor, o preço do m² comparado à mediana do bairro e uma simulação de financiamento.',
     '- O endereço exato não é publicado; a visita é sempre com o Anderson.',
     '',
     '## Páginas principais',

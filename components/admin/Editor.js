@@ -207,7 +207,7 @@ export default function Editor({ imovel, todos, aoFechar }) {
         <Campo rotulo="Descrição (parágrafos separados por linha em branco)"><textarea rows={8} value={f.descricao || ''} onChange={set('descricao')} /></Campo>
         <div className="adm-grade2">
           <Campo rotulo="Pontos fortes (um por linha)"><textarea rows={5} value={f.destaquesTxt} onChange={set('destaquesTxt')} /></Campo>
-          <Campo rotulo="Pontos de atenção (um por linha)"><textarea rows={5} value={f.atencaoTxt} onChange={set('atencaoTxt')} /></Campo>
+          <Campo rotulo="Notas internas, não aparecem no site (um por linha)"><textarea rows={5} value={f.atencaoTxt} onChange={set('atencaoTxt')} /></Campo>
         </div>
         <Campo rotulo="Para quem faz sentido (uso interno e do chat)"><input value={f.perfil_ideal || ''} onChange={set('perfil_ideal')} /></Campo>
       </Bloco>

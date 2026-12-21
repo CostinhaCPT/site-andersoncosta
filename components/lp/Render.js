@@ -104,7 +104,6 @@ function Bloco({ b, lp, imoveis, nome, previa, aoEvento }) {
               {im.vagas > 0 && <div><b>{im.vagas}</b><span>Vagas</span></div>}
             </div>
             {paragrafos(im.descricao).map((p, k) => <p key={k}>{p}</p>)}
-            {im.atencao?.length > 0 && <div className="lp-atencao"><b>Pontos de atenção</b><ul>{im.atencao.map((a) => <li key={a}>{a}</li>)}</ul></div>}
           </div>
         </section>
       );
@@ -149,7 +148,7 @@ function Bloco({ b, lp, imoveis, nome, previa, aoEvento }) {
             <div className="passos">
               <div className="passo"><span className="n">01 · CURADORIA</span><h3>Os 3 que fazem sentido</h3><p>Entendo a rotina da família antes de mostrar qualquer imóvel e seleciono só o que atende, incluindo opções fora do site.</p></div>
               <div className="passo"><span className="n">02 · ANÁLISE DE COMPRA</span><h3>Os números na mesa</h3><p>Preço por m² comparado ao bairro, simulação de financiamento e checklist de documentos.</p></div>
-              <div className="passo"><span className="n">03 · VÍDEO HONESTO</span><h3>O que é bom e o que pesa</h3><p>Um tour mostrando os pontos fortes e os pontos de atenção, para você chegar na visita sabendo o que olhar.</p></div>
+              <div className="passo"><span className="n">03 · VÍDEO HONESTO</span><h3>O imóvel como ele é</h3><p>Um tour mostrando os ambientes e os pontos fortes, para você chegar na visita já conhecendo a casa.</p></div>
             </div>
           </div>
         </section>
@@ -227,7 +226,6 @@ function CardLp({ it, i, reacoes, previa, aoEvento, nome }) {
         <div className="specs">{dados.area ? <span>{dados.area} m²</span> : null}{dados.quartos > 0 && <span>{dados.quartos} quartos</span>}{dados.suites > 0 && <span>{dados.suites} suíte{dados.suites > 1 ? 's' : ''}</span>}{dados.vagas > 0 && <span>{dados.vagas} vaga{dados.vagas > 1 ? 's' : ''}</span>}</div>
         <b className="lp-preco">{dados.precoVisivel && dados.preco ? brl(dados.preco) : 'Preço sob consulta'}</b>
         {it.porque && <p className="lp-porque"><b>Por que escolhi:</b> {it.porque}</p>}
-        {(it.atencao || (!it.sem_atencao && (i?.atencao || [])[0])) && <p className="lp-atencao-curta"><b>Atenção:</b> {it.atencao || i.atencao[0]}</p>}
         {publicado && <a className="lp-link" href={`/imovel/${i.slug}/`} target="_blank" rel="noopener" onClick={() => !previa && aoEvento('viu_imovel', { codigo: i.codigo })}>Ver fotos e detalhes</a>}
         {reacoes && (
           <div className="lp-reacoes">

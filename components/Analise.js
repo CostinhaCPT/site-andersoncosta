@@ -35,16 +35,14 @@ export default function Analise({ i, comp }) {
       <span className="eyebrow">Método Compra Segura</span>
       <h2>Análise de compra</h2>
       <p className="muted">Uma leitura rápida para comparar com calma. A análise completa, com documentação, eu entrego na conversa.</p>
-      {temRef && <>
+      {temRef && comp.dif < 8 && !comp.incerto && <>
       <h3 style={{ marginTop: 24 }}>O m² deste imóvel contra {comp.parecidos}</h3>
       <div className="barras-m2 num">
         <div><span>Este imóvel</span><i style={{ width: (100 * comp.m2 / Math.max(comp.m2, comp.ref)) + '%' }} /><b>{brl(comp.m2)}</b></div>
         <div className="ref"><span>Mediana de {comp.n} {comp.parecidos} {comp.onde === 'bairro' ? `no ${i.bairro}` : `em ${i.cidade}`}</span><i style={{ width: (100 * comp.ref / Math.max(comp.m2, comp.ref)) + '%' }} /><b>{brl(comp.ref)}</b></div>
       </div>
-      <p className="comp-veredito">{Math.abs(comp.dif) < 8 ? `No preço de ${comp.parecidos}.` : `${Math.abs(comp.dif)}% ${comp.dif > 0 ? 'acima' : 'abaixo'} de ${comp.parecidos}.`}</p>
-      {comp.incerto && <p className="nota aviso">Diferença grande demais para ser só preço. Normalmente é metragem informada de outro jeito no anúncio (área total no lugar da construída, por exemplo) ou um padrão de imóvel bem diferente. Eu confiro com o anunciante antes de você tirar conclusão.</p>}
-      {comp.dif >= 8 && !comp.incerto && comp.motivos.length > 0 && <div className="comp-motivos"><b>O que ajuda a explicar a diferença</b><ul>{comp.motivos.map((m) => <li key={m}>{m.charAt(0).toUpperCase() + m.slice(1)}.</li>)}</ul></div>}
-      {comp.dif <= -8 && !comp.incerto && <p className="nota">Preço abaixo de imóveis parecidos pode ser oportunidade ou sinal de algo a conferir (estado, documentação, localização na rua). Eu confiro isso antes da visita.</p>}
+      {/* Só aparece quando o preço está no nível ou abaixo de imóveis parecidos: nada negativo na ficha pública */}
+      <p className="comp-veredito">{comp.dif > -8 ? `No preço de ${comp.parecidos}.` : `${Math.abs(comp.dif)}% abaixo de ${comp.parecidos}.`}</p>
       <details className="comp-lista">
         <summary>Quais imóveis entraram na conta</summary>
         <p className="nota">Critério: {comp.filtro}, {comp.onde === 'bairro' ? `no ${i.bairro}` : `em ${i.cidade}`}.{comp.ignorou.length ? ` Não havia amostra suficiente considerando ${comp.ignorou.join(' e ')}, então a comparação inclui imóveis sem esse item.` : ''}</p>
@@ -52,9 +50,8 @@ export default function Analise({ i, comp }) {
       </details>
       <p className="nota">Preços de anúncio dos imóveis que acompanho, calculados sobre a área {i.tipoSlug === 'apartamento' ? 'privativa' : 'construída'}. Acabamento, estado de conservação e o que fica no imóvel mudam o valor justo, e é isso que eu reviso com você na conversa.</p>
       </>}
-      <h3 style={{ marginTop: temRef ? 28 : 24 }}>Simulação de financiamento</h3>
+      <h3 style={{ marginTop: temRef && comp.dif < 8 && !comp.incerto ? 28 : 24 }}>Simulação de financiamento</h3>
       <a className="sim-cta" href={`/simulador-financiamento-imobiliario/?imovel=${encodeURIComponent(i.codigo)}`}><b>Será que este imóvel cabe no seu bolso?</b><span>Simule com a sua renda e a sua entrada, e veja também outras opções na sua faixa →</span></a>
-      {i.aceitaFinanciamento === false && <p className="nota aviso">O anúncio deste imóvel informa que ele não aceita financiamento. A simulação abaixo serve só como referência.</p>}
       <div className="sim">
         <label>Banco<select value={bancoId} onChange={(e) => setBancoId(e.target.value)}>{BANCOS.map((b) => <option key={b.id} value={b.id}>{b.nome} · {pct(b.taxa)}% a.a.</option>)}</select></label>
         <label>Entrada (%)<input type="number" inputMode="numeric" min={entMin} max="90" value={entTxt} onChange={(e) => setEntTxt(e.target.value)} onBlur={() => setEntTxt(String(ent))} /></label>

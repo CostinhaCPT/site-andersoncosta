@@ -723,6 +723,7 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .bom-pesa { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--borda); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; margin: 36px 0 8px; }
 .bom-pesa > div { background: #fff; padding: 28px; }
 .bom-pesa > .pesa { background: var(--papel); }
+.bom-pesa.so-bom { grid-template-columns: 1fr; }
 .bom-pesa h2 { font-size: 1.15rem; font-weight: 600; margin: 0 0 14px; letter-spacing: -.005em; }
 .bom-pesa ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--texto-3); }
 .bom-pesa p { margin: 0; }

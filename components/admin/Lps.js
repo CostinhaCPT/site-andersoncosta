@@ -436,7 +436,7 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
               </div>
               {it.avulso && <Avulso a={it.avulso} pasta={pasta} aoMudar={(a) => setItem(k, { avulso: { ...it.avulso, ...a } })} />}
               <label className="adm-campo"><span>Por que escolhi</span><textarea rows={2} value={it.porque || ''} onChange={(e) => setItem(k, { porque: e.target.value })} /></label>
-              <label className="adm-campo"><span>Ponto de atenção (vazio = o do cadastro)</span><input value={it.atencao || ''} onChange={(e) => setItem(k, { atencao: e.target.value })} /></label>
+              <label className="adm-campo"><span>Nota interna (não aparece na página)</span><input value={it.atencao || ''} onChange={(e) => setItem(k, { atencao: e.target.value })} /></label>
             </div>
           ))}
           <div className="adm-acoes" style={{ justifyContent: 'flex-start' }}>
