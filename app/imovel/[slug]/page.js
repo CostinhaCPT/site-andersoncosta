@@ -11,7 +11,7 @@ import ContarVisita from '@/components/ContarVisita';
 export function generateStaticParams() { return imoveis.map((i) => ({ slug: i.slug })); }
 export async function generateMetadata({ params }) {
   const i = porSlug((await params).slug);
-  const desc = `${i.resumo} ${i.precoVisivel && i.preco ? brl(i.preco) : 'Preço sob consulta'}. ${i.bairro}, ${i.cidade}. Com o preço do m² comparado ao bairro e o que merece atenção.`;
+  const desc = `${i.resumo} ${i.precoVisivel && i.preco ? brl(i.preco) : 'Preço sob consulta'}. ${i.bairro}, ${i.cidade}. Com o preço do m² comparado ao bairro e simulação de financiamento.`;
   // Prévia do WhatsApp: JPG 1200x630 gerado no build para fotos próprias; as dos parceiros já são JPG
   const f = i.fotos[0] || '';
   const og = f.startsWith('/') ? { url: `/og/${i.codigo.toLowerCase()}.jpg`, width: 1200, height: 630 } : { url: f };
@@ -28,8 +28,6 @@ export default async function Pagina({ params }) {
   const comp = comparar(i);
   const dif = comp ? comp.dif : 0;
   const bom = [...i.destaques, ...(dif <= -10 && !comp.incerto ? [`Preço do m² ${Math.abs(dif)}% abaixo de ${comp.parecidos} (veja a análise)`] : [])];
-  // Só vira ponto de atenção quando a diferença é grande e nada no próprio imóvel a explica
-  const pesa = [...i.atencao, ...(dif >= 20 && !comp.incerto && !comp.motivos.length ? [`Preço do m² ${dif}% acima de ${comp.parecidos} (veja a análise)`] : [])];
   return (
     <div className="pagina-imovel" data-codigo={i.codigo}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
@@ -58,10 +56,10 @@ export default async function Pagina({ params }) {
               {i.iptu && <div><b>{brl(i.iptu)}</b><span>IPTU</span></div>}
             </div>
             {i.resumo && <p className="imovel-resumo">{i.resumo}</p>}
-            <div className="bom-pesa">
-              <div><h2>O que tem de bom</h2><ul>{bom.map((d) => <li key={d}>{d}</li>)}</ul></div>
-              <div className="pesa"><h2>O que merece atenção</h2>{pesa.length ? <ul>{pesa.map((d) => <li key={d}>{d}</li>)}</ul> : <p className="muted">Ainda estou levantando os pontos de atenção deste imóvel. Se quiser saber algo antes da visita, me pergunte e eu confirmo.</p>}</div>
-            </div>
+            {/* Regra do Anderson (21/12): a ficha pública mostra só o que o imóvel tem de bom; ressalvas ele trata na conversa */}
+            {bom.length > 0 && <div className="bom-pesa so-bom">
+              <div><h2>O que este imóvel tem de melhor</h2><ul>{bom.map((d) => <li key={d}>{d}</li>)}</ul></div>
+            </div>}
             {i.precoVisivel && i.preco ? <Analise i={i} comp={comp} /> : null}
             {i.video
               ? <div className="bloco-imovel" id="video"><span className="eyebrow">Vídeo</span><h2>Eu mostro o imóvel como ele é</h2><div className="video-16x9"><iframe src={i.video} title={`Vídeo de ${i.titulo}`} allowFullScreen loading="lazy" /></div></div>

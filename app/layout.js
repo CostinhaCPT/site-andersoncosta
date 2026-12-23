@@ -9,7 +9,7 @@ import { SITE } from '@/lib/site';
 export const metadata = {
   metadataBase: new URL(SITE.dominio),
   title: { default: 'Anderson Costa Negócios Imobiliários | Imóveis em Jaraguá do Sul', template: '%s | Anderson Costa' },
-  description: 'Curadoria de imóveis em Jaraguá do Sul e região: os imóveis que fazem sentido para a sua família, com o preço comparado ao bairro, o que merece atenção e a visita sempre comigo. ' + SITE.creci + '.',
+  description: 'Curadoria de imóveis em Jaraguá do Sul e região: os imóveis que fazem sentido para a sua família, com o preço comparado ao bairro, simulação de financiamento e a visita sempre comigo. ' + SITE.creci + '.',
   robots: SITE.indexar ? { index: true, follow: true } : { index: false, follow: false },
   icons: { icon: '/marca/simbolo-preto.svg' },
   openGraph: { siteName: SITE.marca, locale: 'pt_BR', type: 'website', images: [{ url: '/og/site.jpg', width: 1200, height: 630, alt: 'Casa com piscina e vista verde em Jaraguá do Sul, selecionada por Anderson Costa' }] },

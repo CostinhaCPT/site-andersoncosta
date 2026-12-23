@@ -40,7 +40,7 @@ export default function Home() {
           <div className="h-hero-texto">
             <span className="eyebrow">Jaraguá do Sul e região · {SITE.creci}</span>
             <h1>Os 3 imóveis certos para a sua família. E eu na visita, do seu lado.</h1>
-            <p className="lead">Antes de você sair de casa, comparo o preço com o bairro e te conto o que cada imóvel tem de bom e o que merece atenção. Na visita, estou lá.</p>
+            <p className="lead">Antes de você sair de casa, comparo o preço com o bairro e te mostro o que cada imóvel tem de melhor para a sua rotina. Na visita, estou lá.</p>
             <BuscaHome tipos={unicos('tipoSlug', 'tipo')} bairros={unicos('bairroSlug', 'bairro')} />
             <div className="h-hero-ctas">
               <Link href="/simulador-financiamento-imobiliario/" className="h-hero-simular"><b>Simule seu financiamento</b><span>Descubra quanto pode investir e veja os imóveis que cabem no seu plano. Sem CPF.</span></Link>
@@ -63,7 +63,7 @@ export default function Home() {
         <div className="wrap">
           <div><b>Visita sempre comigo</b><span>Nada de chave na portaria nem desconhecido abrindo a porta.</span></div>
           <div><b>Preço comparado ao bairro</b><span>O m² de cada imóvel contra a mediana da região.</span></div>
-          <div><b>O que pesa, por escrito</b><span>Cada ficha diz o que é bom e o que merece atenção.</span></div>
+          <div><b>Fatos, por escrito</b><span>Cada ficha traz metragem, preço do m² e o que o imóvel tem de melhor.</span></div>
           <div><b className="num">{imoveis.length} imóveis à venda aqui</b><span>Os meus e os de corretores parceiros, num só lugar.</span></div>
         </div>
       </section>
@@ -88,7 +88,7 @@ export default function Home() {
             <h2>Você visita menos e decide com mais certeza</h2>
             <ol className="passos2">
               <li><span className="num">01</span><div><b>Curadoria</b><p>Você me conta como é a sua rotina. Eu filtro tudo o que está à venda e trago só os 3 que fazem sentido.</p></div></li>
-              <li><span className="num">02</span><div><b>Análise de compra</b><p>Preço do m² contra o bairro, o que é bom e o que pesa, por escrito, antes de você sair de casa.</p></div></li>
+              <li><span className="num">02</span><div><b>Análise de compra</b><p>Preço do m² contra o bairro e simulação de financiamento, por escrito, antes de você sair de casa.</p></div></li>
               <li><span className="num">03</span><div><b>Visita comigo</b><p>Eu vou junto, mostro o que olhar e respondo na hora. A negociação também fica comigo.</p></div></li>
             </ol>
             <Link href="/metodo-compra-segura/" className="link-forte">Como funciona em detalhe →</Link>
@@ -101,7 +101,7 @@ export default function Home() {
           <img src="/img/anderson-sofa-2.webp" alt="Anderson Costa, corretor de imóveis em Jaraguá do Sul" loading="lazy" decoding="async" width="1067" height="1600" />
           <div>
             <span className="eyebrow">Quem vai com você</span>
-            <p className="citacao">“Se um imóvel tem algo que pesa, você fica sabendo antes de sair de casa.”</p>
+            <p className="citacao">“Você só sai de casa para ver imóvel que faz sentido para a sua vida.”</p>
             <p>Sou o Anderson Costa, corretor em Jaraguá do Sul. Trabalhei quase 20 anos com vendas e marketing antes de escolher os imóveis. Hoje acompanho cada família de perto, da curadoria à escritura.</p>
             <p className="muted">{SITE.creci} · Jaraguá do Sul e região</p>
             <Link href="/sobre/" className="link-forte">Conheça minha história →</Link>
@@ -135,7 +135,7 @@ export default function Home() {
           <div>
             <span className="eyebrow">Curadoria gratuita</span>
             <h2>Me conta o que sua família precisa. Eu te mando os 3 imóveis certos.</h2>
-            <p className="muted">Sem compromisso e sem lista de 40 opções. Só os que combinam com a sua rotina, com o que cada um tem de bom e o que pesa.</p>
+            <p className="muted">Sem compromisso e sem lista de 40 opções. Só os que combinam com a sua rotina, com o que cada um tem de melhor para você.</p>
           </div>
           <CuradoriaCurta />
         </div>

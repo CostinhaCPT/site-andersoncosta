@@ -67,7 +67,7 @@ export default function Pagina() {
         <h2>Comprando de longe, passo a passo</h2>
         <ol className="lp-lista">
           <li>Uma conversa por vídeo para entender o objetivo, o prazo e o quanto você quer investir.</li>
-          <li>Uma seleção curta, com os números e os pontos de atenção de cada opção, por escrito.</li>
+          <li>Uma seleção curta, com os números de cada opção, por escrito, e a conversa comigo sobre cada uma.</li>
           <li>Visita à obra ou ao imóvel comigo, presencial ou por vídeo ao vivo.</li>
           <li>Conferência da documentação antes da proposta.</li>
           <li>Acompanhamento até a assinatura e, na planta, até a entrega.</li>

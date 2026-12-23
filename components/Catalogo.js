@@ -2,11 +2,11 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Card from './Card';
-const FAIXAS = [['ate-850', 'Até R$ 850 mil'], ['850-1000', 'R$ 850 mil a 1 milhão'], ['acima-1000', 'Acima de R$ 1 milhão']];
-const CHAVES = ['bairro', 'tipo', 'faixa', 'quartos', 'ordem'];
+import { digitos, mostrar, deFaixa, noIntervalo } from '@/lib/valor';
+const CHAVES = ['bairro', 'tipo', 'de', 'ate', 'quartos', 'ordem'];
 const selecionado = (i) => (i.destaque || /^AC-/.test(i.codigo) ? 1 : 0);
 export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
-  const [f, setF] = useState({ bairro: '', tipo: '', faixa: '', quartos: '', ordem: 'selecionados', ...inicial });
+  const [f, setF] = useState({ bairro: '', tipo: '', de: '', ate: '', quartos: '', ordem: 'selecionados', ...inicial });
   // Mostra de 24 em 24: com os 349 de uma vez o celular (Safari, Chrome e Brave) travava ou recarregava a página
   const PASSO = 24;
   const [qtd, setQtd] = useState(PASSO);
@@ -21,6 +21,8 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const n = {}; CHAVES.forEach((k) => p.get(k) && (n[k] = p.get(k)));
+    if (n.de) n.de = digitos(n.de); if (n.ate) n.ate = digitos(n.ate);
+    const antiga = deFaixa(p.get('faixa')); if (antiga && !n.de && !n.ate) { [n.de, n.ate] = antiga; }
     if (Object.keys(n).length) setF((x) => ({ ...x, ...n }));
   }, []);
   const mudar = (k, valor) => {
@@ -35,7 +37,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
   const res = useMemo(() => lista
     .filter((i) => !f.bairro || i.bairroSlug === f.bairro)
     .filter((i) => !f.tipo || i.tipoSlug === f.tipo)
-    .filter((i) => !f.faixa || i.faixa === f.faixa)
+    .filter((i) => noIntervalo(i, f.de, f.ate))
     .filter((i) => !f.quartos || i.quartos >= +f.quartos)
     .sort((a, b) => {
       if (f.ordem === 'menor') return (a.preco || 9e12) - (b.preco || 9e12);
@@ -44,7 +46,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
       return (b.preco || 0) - (a.preco || 0);
     }), [f, lista]);
   const chip = (k, valor, rotulo) => <button key={k + valor} type="button" className={'chip' + (f[k] === valor ? ' on' : '')} aria-pressed={f[k] === valor} onClick={() => alternar(k, valor)}>{rotulo}</button>;
-  const limpo = !f.bairro && !f.tipo && !f.faixa && !f.quartos;
+  const limpo = !f.bairro && !f.tipo && !f.de && !f.ate && !f.quartos;
   const nome = f.tipo ? (tipos.find(([s]) => s === f.tipo)?.[1] || 'imóve') : null;
   const itens = res.slice(0, qtd);
   return (
@@ -53,7 +55,11 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
         <div className="chips" role="group" aria-label="Filtros">
           {!inicial.tipo && tipos.slice(0, 4).map(([s, n]) => chip('tipo', s, n))}
           {!inicial.tipo && <span className="chips-sep" aria-hidden="true" />}
-          {FAIXAS.map(([s, n]) => chip('faixa', s, n))}
+          <div className={'chip chip-valor' + (f.de || f.ate ? ' on' : '')} role="group" aria-label="Valor">
+            <input inputMode="numeric" autoComplete="off" aria-label="Valor de" placeholder="De R$" value={mostrar(f.de)} onChange={(e) => mudar('de', digitos(e.target.value))} />
+            <i aria-hidden="true">a</i>
+            <input inputMode="numeric" autoComplete="off" aria-label="Valor até" placeholder="Até R$" value={mostrar(f.ate)} onChange={(e) => mudar('ate', digitos(e.target.value))} />
+          </div>
           <span className="chips-sep" aria-hidden="true" />
           {chip('quartos', '3', '3+ quartos')}
           {!inicial.bairro && (
@@ -62,7 +68,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
               <select value={f.bairro} onChange={(e) => mudar('bairro', e.target.value)}><option value="">Todos os bairros</option>{bairros.map(([s, n]) => <option key={s} value={s}>{n}</option>)}</select>
             </label>
           )}
-          {!limpo && <button type="button" className="chip-limpar" onClick={() => { setF({ ...f, bairro: inicial.bairro || '', tipo: inicial.tipo || '', faixa: '', quartos: '' }); window.history.replaceState(null, '', window.location.pathname); }}>Limpar</button>}
+          {!limpo && <button type="button" className="chip-limpar" onClick={() => { setF({ ...f, bairro: inicial.bairro || '', tipo: inicial.tipo || '', de: '', ate: '', quartos: '' }); window.history.replaceState(null, '', window.location.pathname); }}>Limpar</button>}
         </div>
         <div className="filtros2-base">
           <span className="num">{res.length} {res.length === 1 ? 'imóvel' : 'imóveis'}{nome && !inicial.tipo ? ` · ${nome}` : ''}</span>

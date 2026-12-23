@@ -2,11 +2,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { evento } from '@/lib/whats';
-// Busca da primeira tela: três escolhas e um botão, que abrem o catálogo já filtrado.
+import { digitos, mostrar } from '@/lib/valor';
+// Busca da primeira tela: tipo, bairro e valor de/até (digitado), que abrem o catálogo já filtrado.
 export default function BuscaHome({ tipos, bairros }) {
   const router = useRouter();
-  const [f, setF] = useState({ tipo: '', bairro: '', faixa: '' });
+  const [f, setF] = useState({ tipo: '', bairro: '', de: '', ate: '' });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const setValor = (k) => (e) => setF({ ...f, [k]: digitos(e.target.value) });
   const ir = (e) => {
     e.preventDefault();
     const p = new URLSearchParams(); Object.entries(f).forEach(([k, v]) => v && p.set(k, v));
@@ -21,9 +23,14 @@ export default function BuscaHome({ tipos, bairros }) {
       <label className="busca-campo"><span>Bairro</span>
         <select value={f.bairro} onChange={set('bairro')}><option value="">Todos os bairros</option>{bairros.map(([s, n]) => <option key={s} value={s}>{n}</option>)}</select>
       </label>
-      <label className="busca-campo"><span>Valor</span>
-        <select value={f.faixa} onChange={set('faixa')}><option value="">Qualquer valor</option><option value="ate-850">Até R$ 850 mil</option><option value="850-1000">R$ 850 mil a 1 milhão</option><option value="acima-1000">Acima de R$ 1 milhão</option></select>
-      </label>
+      <div className="busca-campo busca-valor" role="group" aria-label="Valor">
+        <span>Valor</span>
+        <div className="valor-duplo">
+          <input inputMode="numeric" autoComplete="off" aria-label="Valor de" placeholder="De R$" value={mostrar(f.de)} onChange={setValor('de')} />
+          <i aria-hidden="true">a</i>
+          <input inputMode="numeric" autoComplete="off" aria-label="Valor até" placeholder="Até R$" value={mostrar(f.ate)} onChange={setValor('ate')} />
+        </div>
+      </div>
       <button className="busca-ir" type="submit">Ver imóveis</button>
     </form>
   );

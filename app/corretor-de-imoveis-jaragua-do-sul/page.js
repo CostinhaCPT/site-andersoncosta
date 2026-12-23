@@ -8,7 +8,7 @@ import { SITE } from '@/lib/site';
 const URL = '/corretor-de-imoveis-jaragua-do-sul/';
 export const metadata = {
   title: 'Corretor de imóveis em Jaraguá do Sul',
-  description: `Anderson Costa, corretor de imóveis em Jaraguá do Sul (${SITE.creci}). Compra e venda de casas, geminados e apartamentos com o preço do m² comparado ao bairro, os pontos de atenção por escrito e a visita sempre comigo.`,
+  description: `Anderson Costa, corretor de imóveis em Jaraguá do Sul (${SITE.creci}). Compra e venda de casas, geminados e apartamentos com o preço do m² comparado ao bairro, simulação de financiamento e a visita sempre comigo.`,
   alternates: { canonical: URL },
 };
 
@@ -20,7 +20,7 @@ const PERGUNTAS = [
   ['Você mostra imóveis de outras imobiliárias?', 'Sim. Além dos imóveis do meu catálogo, trabalho em parceria com outros corretores e imobiliárias da região. O que importa é achar o imóvel certo para a família, não o imóvel de quem anuncia.'],
   ['Atende quem está se mudando para Jaraguá do Sul vindo de outra cidade?', 'Sim, e é um dos atendimentos que mais faço. Começo explicando os bairros pela rotina da família (trabalho, escola, trânsito), faço a primeira conversa por vídeo e organizo as visitas para concentrar tudo em poucos dias.'],
   ['Você trabalha com locação?', 'Não. Atendo só compra e venda, para poder me dedicar a cada negociação do começo ao fim.'],
-  ['Por que o endereço do imóvel não aparece no anúncio?', 'Porque a visita é sempre comigo. Assim eu apresento o imóvel e o bairro pessoalmente, mostro o que é bom e o que pesa, e protejo a segurança do proprietário.'],
+  ['Por que o endereço do imóvel não aparece no anúncio?', 'Porque a visita é sempre comigo. Assim eu apresento o imóvel e o bairro pessoalmente, tiro as suas dúvidas ali mesmo e protejo a segurança do proprietário.'],
   ['Quero vender meu imóvel. Como funciona a avaliação?', 'Eu comparo o seu imóvel com os anúncios e as vendas parecidas no mesmo bairro e te entrego uma faixa de preço por escrito, sem custo. A partir daí você decide se quer anunciar comigo.'],
 ];
 
@@ -37,7 +37,7 @@ export default function Pagina() {
     <section className="hero escuro"><div className="wrap">
       <span className="eyebrow">{SITE.creci}</span>
       <h1>Corretor de imóveis em Jaraguá do Sul</h1>
-      <p className="lead">Sou Anderson Costa e ajudo famílias a comprar e vender casas, geminados e apartamentos em Jaraguá do Sul e região. Antes de qualquer visita, você recebe o preço do m² comparado ao bairro e o que merece atenção em cada imóvel, por escrito.</p>
+      <p className="lead">Sou Anderson Costa e ajudo famílias a comprar e vender casas, geminados e apartamentos em Jaraguá do Sul e região. Antes de qualquer visita, você recebe o preço do m² comparado ao bairro e o que cada imóvel tem de melhor para a sua rotina, por escrito.</p>
       <div className="acoes">
         <Link href="/curadoria/" className="btn btn-claro">Receba sua curadoria gratuita</Link>
         <a href={`https://wa.me/${SITE.whatsapp}`} className="btn btn-borda" target="_blank" rel="noopener">Falar no WhatsApp</a>
