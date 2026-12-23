@@ -564,17 +564,27 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 @media (max-width: 520px) { .h-hero-foto { margin: 0 -20px; height: clamp(250px, 36vh, 340px); } .h-hero-texto { gap: 18px; } }
 
 /* busca */
-.busca { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; border: 1px solid var(--borda-campo); border-radius: 16px; background: #fff; box-shadow: 0 18px 40px rgba(7,7,7,.06); margin-top: 8px; }
+.busca { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; border: 1px solid var(--borda-campo); border-radius: 16px; background: #fff; box-shadow: 0 18px 40px rgba(7,7,7,.06); margin-top: 8px; }
 .busca-campo { display: flex; flex-direction: column; gap: 2px; padding: 12px 18px; border-right: 1px solid var(--borda); min-width: 0; cursor: pointer; }
-.busca-campo:nth-child(3) { border-right: 0; }
+.busca-campo:nth-child(2) { grid-column: 2 / -1; border-right: 0; }
+/* Valor ganha a linha de baixo inteira, ao lado do botão: cabe "R$ 1.200.000 a R$ 2.500.000" */
+.busca-campo:nth-child(1), .busca-campo:nth-child(2) { border-bottom: 1px solid var(--borda); }
+.busca-valor { grid-column: 1 / 3; border-right: 0; }
 .busca-campo span { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-2); }
 .busca-campo select { border: 0; padding: 0; font: inherit; font-size: 15px; background: transparent; color: var(--texto); width: 100%; cursor: pointer; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }
 .busca-campo select:focus-visible { outline: none; }
-.valor-duplo { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.valor-duplo input { border: 0; padding: 0; font: inherit; font-size: 16px; background: transparent; color: var(--texto); width: 100%; min-width: 0; flex: 1; }
-.valor-duplo input:focus-visible { outline: none; }
-.valor-duplo input::placeholder, .chip-valor input::placeholder { color: var(--texto-3); }
+.valor-duplo { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .valor-duplo i, .chip-valor i { font-style: normal; color: var(--texto-3); font-size: 13px; flex: none; }
+/* Campo de valor em milhares: "R$ [250].000" */
+.campo-valor { display: inline-flex; align-items: baseline; min-width: 0; cursor: text; white-space: nowrap; }
+.valor-duplo .campo-valor { flex: 1 1 0; }
+.campo-valor input { border: 0; padding: 0; margin: 0; font: inherit; font-size: 16px; background: transparent; color: inherit; width: auto; min-width: 2ch; max-width: 6ch; field-sizing: content; }
+.campo-valor input:focus-visible { outline: none; }
+.campo-valor input::placeholder { color: var(--texto-3); }
+.busca-campo .cv-pre, .busca-campo .cv-mil, .cv-pre, .cv-mil { font-size: 16px; font-weight: 400; letter-spacing: 0; text-transform: none; color: inherit; }
+.busca-campo .campo-valor { color: var(--texto); }
+.cv-pre { margin-right: 3px; }
+.campo-valor:not(.cheio) .cv-pre, .campo-valor:not(.cheio) .cv-mil { display: none; }
 .busca-valor { cursor: text; }
 .busca-campo:focus-within { background: var(--papel); }
 .busca-ir { margin: 8px; border: 0; border-radius: 10px; background: var(--preto); color: #fff; font: 600 15px var(--corpo); padding: 0 24px; cursor: pointer; }
@@ -685,9 +695,9 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .chip.on { background: var(--preto); color: #fff; border-color: var(--preto); font-weight: 600; }
 .chip-select { position: relative; padding: 0; }
 .chip-valor { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; cursor: text; }
-.chip-valor input { border: 0; background: transparent; font: inherit; font-size: 16px; color: inherit; width: 6.4em; padding: 0; field-sizing: content; min-width: 4.2em; max-width: 7em; }
-.chip-valor input:focus-visible { outline: none; }
-.chip-valor.on i, .chip-valor.on input::placeholder { color: inherit; opacity: .75; }
+.chip-valor .cv-pre, .chip-valor .cv-mil { font-weight: inherit; }
+.chip-valor .campo-valor input::placeholder { color: inherit; opacity: .6; }
+.chip-valor.on i { color: inherit; opacity: .75; }
 .chip-select select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; color: inherit; height: 100%; padding: 0 36px 0 18px; cursor: pointer; border-radius: 999px; }
 .chip-select::after { content: ''; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .chip-select.on select { font-weight: 600; }
@@ -781,10 +791,6 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .rodape { padding: 72px 0 32px; }
 .rodape .eyebrow { margin-bottom: 14px; }
 @media (min-width: 901px) and (max-width: 1180px) {
-  .busca { grid-template-columns: 1fr 1fr; }
-  .busca-campo:nth-child(1) { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--borda); }
-  .busca-campo:nth-child(2) { border-right: 1px solid var(--borda); }
-  .busca-ir { grid-column: 1 / -1; height: 52px; margin: 0 8px 8px; }
   .imovel-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; }
   .h-metodo, .h-quem { gap: 48px; }
   .h-curadoria { gap: 56px; }
