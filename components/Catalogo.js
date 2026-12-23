@@ -4,6 +4,9 @@ import Link from 'next/link';
 import Card from './Card';
 import { digitos, deFaixa, noIntervalo } from '@/lib/valor';
 import CampoValor from './CampoValor';
+import BairrosMulti from './BairrosMulti';
+// Tipo e bairro aceitam vários valores, separados por vírgula na URL (?tipo=casa,geminado&bairro=amizade,centro)
+const varios = (v) => (v ? String(v).split(',').filter(Boolean) : []);
 const CHAVES = ['bairro', 'tipo', 'de', 'ate', 'quartos', 'ordem'];
 const selecionado = (i) => (i.destaque || /^AC-/.test(i.codigo) ? 1 : 0);
 export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
@@ -32,12 +35,14 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
     window.history.replaceState(null, '', p.toString() ? '?' + p : window.location.pathname);
   };
   const alternar = (k, valor) => mudar(k, f[k] === valor ? '' : valor);
+  const alternarVarios = (k, valor) => { const a = varios(f[k]); mudar(k, (a.includes(valor) ? a.filter((x) => x !== valor) : [...a, valor]).join(',')); };
+  const tiposSel = varios(f.tipo), bairrosSel = varios(f.bairro);
   const bairros = [...new Map(lista.map((i) => [i.bairroSlug, i.bairro])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const contaTipo = lista.reduce((m, i) => m.set(i.tipoSlug, (m.get(i.tipoSlug) || 0) + 1), new Map());
   const tipos = [...new Map(lista.map((i) => [i.tipoSlug, i.tipo])).entries()].sort((a, b) => (contaTipo.get(b[0]) || 0) - (contaTipo.get(a[0]) || 0));
   const res = useMemo(() => lista
-    .filter((i) => !f.bairro || i.bairroSlug === f.bairro)
-    .filter((i) => !f.tipo || i.tipoSlug === f.tipo)
+    .filter((i) => { const b = varios(f.bairro); return !b.length || b.includes(i.bairroSlug); })
+    .filter((i) => { const t = varios(f.tipo); return !t.length || t.includes(i.tipoSlug); })
     .filter((i) => noIntervalo(i, f.de, f.ate))
     .filter((i) => !f.quartos || i.quartos >= +f.quartos)
     .sort((a, b) => {
@@ -48,13 +53,14 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
     }), [f, lista]);
   const chip = (k, valor, rotulo) => <button key={k + valor} type="button" className={'chip' + (f[k] === valor ? ' on' : '')} aria-pressed={f[k] === valor} onClick={() => alternar(k, valor)}>{rotulo}</button>;
   const limpo = !f.bairro && !f.tipo && !f.de && !f.ate && !f.quartos;
-  const nome = f.tipo ? (tipos.find(([s]) => s === f.tipo)?.[1] || 'imóve') : null;
+  const nome = tiposSel.length === 1 ? (tipos.find(([s]) => s === tiposSel[0])?.[1] || null) : null;
+  const chipTipo = (s, n) => { const on = tiposSel.includes(s); return <button key={'tipo' + s} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => alternarVarios('tipo', s)}>{n}</button>; };
   const itens = res.slice(0, qtd);
   return (
     <>
       <div className="filtros2">
         <div className="chips" role="group" aria-label="Filtros">
-          {!inicial.tipo && tipos.slice(0, 4).map(([s, n]) => chip('tipo', s, n))}
+          {!inicial.tipo && tipos.map(([s, n]) => chipTipo(s, n))}
           {!inicial.tipo && <span className="chips-sep" aria-hidden="true" />}
           <div className={'chip chip-valor' + (f.de || f.ate ? ' on' : '')} role="group" aria-label="Valor">
             <CampoValor valor={f.de} aoMudar={(v) => mudar('de', v)} rotulo="Valor de, em milhares de reais" dica="De" />
@@ -64,10 +70,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
           <span className="chips-sep" aria-hidden="true" />
           {chip('quartos', '3', '3+ quartos')}
           {!inicial.bairro && (
-            <label className={'chip chip-select' + (f.bairro ? ' on' : '')}>
-              <span className="sr">Bairro</span>
-              <select value={f.bairro} onChange={(e) => mudar('bairro', e.target.value)}><option value="">Todos os bairros</option>{bairros.map(([s, n]) => <option key={s} value={s}>{n}</option>)}</select>
-            </label>
+            <BairrosMulti bairros={bairros} escolhidos={bairrosSel} aoMudar={(a) => mudar('bairro', a.join(','))} />
           )}
           {!limpo && <button type="button" className="chip-limpar" onClick={() => { setF({ ...f, bairro: inicial.bairro || '', tipo: inicial.tipo || '', de: '', ate: '', quartos: '' }); window.history.replaceState(null, '', window.location.pathname); }}>Limpar</button>}
         </div>
