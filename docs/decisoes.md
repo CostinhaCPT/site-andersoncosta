@@ -3,6 +3,7 @@
 Formato: data, decisão, motivo. A mais nova em cima.
 
 ## Dezembro de 2026
+- **23/12 Vários tipos e bairros no catálogo.** Os chips de tipo (agora todos os tipos) e o seletor de bairro (painel com busca e caixas de seleção) aceitam mais de uma escolha. Na URL vão separados por vírgula (`?tipo=casa,geminado&bairro=amizade,centro`); links antigos com um valor só continuam valendo. Metragem do card no formato brasileiro (91,51 m²).
 - **23/12 Valor em milhares.** O campo de valor (home e catálogo) é digitado em milhares: 250 vira R$ 250.000 (não há imóvel abaixo de R$ 100.000). Quem digita o valor inteiro (850000) também funciona. No desktop o valor ganhou a linha de baixo da busca, ao lado do botão.
 - **23/12 Valor de/até na busca.** As faixas fixas (até R$ 850 mil, 850 mil a 1 milhão, acima de 1 milhão) viraram dois campos digitados na home e no catálogo (`?de=&ate=` em reais). Links antigos com `?faixa=` continuam funcionando. Imóvel com preço sob consulta só aparece quando não há filtro de valor.
 - **21/12 Só pontos positivos no público.** Regra do Anderson: nada negativo em ficha, card, LP ou descrição (cria barreira e objeção que nem existe). Saiu o bloco "O que merece atenção", a comparação de m² só aparece quando o preço está no nível ou abaixo dos parecidos, e `atencao` virou nota interna. Textos reescritos pela função `textos-imoveis` (versão `v2-positivo`, com filtro de termos proibidos e nova tentativa; texto antigo guardado em `campos.descricao_antes_v2`), cron `textos_imoveis` a cada 2 min só quando há pendente.

@@ -694,6 +694,21 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .chip:hover { border-color: var(--preto); }
 .chip.on { background: var(--preto); color: #fff; border-color: var(--preto); font-weight: 600; }
 .chip-select { position: relative; padding: 0; }
+/* Vários bairros: chip que abre um painel com caixas de seleção */
+.multi { position: relative; }
+.chips .chip.chip-multi { padding-right: 38px; position: relative; }
+.chip-multi::after { content: ''; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-70%) rotate(45deg); }
+.multi-painel { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: min(320px, calc(100vw - 40px)); background: #fff; border: 1px solid var(--borda-campo); border-radius: 14px; box-shadow: 0 18px 40px rgba(7,7,7,.12); padding: 12px; }
+.multi-busca { width: 100%; border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; }
+.multi-lista { list-style: none; margin: 8px 0; padding: 0; max-height: 300px; overflow-y: auto; }
+.multi-lista label { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+.multi-lista label:hover { background: var(--papel); }
+.multi-lista input { width: 18px; height: 18px; accent-color: var(--preto); flex: none; }
+.multi-vazio { padding: 10px 6px; font-size: 14px; }
+.multi-rodape { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--borda); padding-top: 10px; }
+.multi-rodape .chip-limpar:disabled { opacity: .4; cursor: default; }
+.btn-pronto { border: 0; border-radius: 999px; background: var(--preto); color: #fff; font: 600 14px var(--corpo); padding: 10px 18px; cursor: pointer; }
+@media (max-width: 680px) { .multi-painel { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; } .multi-lista { max-height: 45vh; } }
 .chip-valor { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; cursor: text; }
 .chip-valor .cv-pre, .chip-valor .cv-mil { font-weight: inherit; }
 .chip-valor .campo-valor input::placeholder { color: inherit; opacity: .6; }
