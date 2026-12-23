@@ -570,13 +570,20 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .busca-campo span { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-2); }
 .busca-campo select { border: 0; padding: 0; font: inherit; font-size: 15px; background: transparent; color: var(--texto); width: 100%; cursor: pointer; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }
 .busca-campo select:focus-visible { outline: none; }
+.valor-duplo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.valor-duplo input { border: 0; padding: 0; font: inherit; font-size: 16px; background: transparent; color: var(--texto); width: 100%; min-width: 0; flex: 1; }
+.valor-duplo input:focus-visible { outline: none; }
+.valor-duplo input::placeholder, .chip-valor input::placeholder { color: var(--texto-3); }
+.valor-duplo i, .chip-valor i { font-style: normal; color: var(--texto-3); font-size: 13px; flex: none; }
+.busca-valor { cursor: text; }
 .busca-campo:focus-within { background: var(--papel); }
 .busca-ir { margin: 8px; border: 0; border-radius: 10px; background: var(--preto); color: #fff; font: 600 15px var(--corpo); padding: 0 24px; cursor: pointer; }
 .busca-ir:hover { background: var(--grafite); }
 @media (max-width: 680px) {
   .busca { grid-template-columns: 1fr 1fr; }
   .busca-campo:nth-child(1) { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--borda); }
-  .busca-campo:nth-child(2) { border-right: 1px solid var(--borda); }
+  .busca-campo:nth-child(2) { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--borda); }
+  .busca-valor { grid-column: 1 / -1; }
   .busca-ir { grid-column: 1 / -1; height: 52px; margin: 0 8px 8px; }
 }
 
@@ -677,6 +684,10 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .chip:hover { border-color: var(--preto); }
 .chip.on { background: var(--preto); color: #fff; border-color: var(--preto); font-weight: 600; }
 .chip-select { position: relative; padding: 0; }
+.chip-valor { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; cursor: text; }
+.chip-valor input { border: 0; background: transparent; font: inherit; font-size: 16px; color: inherit; width: 6.4em; padding: 0; field-sizing: content; min-width: 4.2em; max-width: 7em; }
+.chip-valor input:focus-visible { outline: none; }
+.chip-valor.on i, .chip-valor.on input::placeholder { color: inherit; opacity: .75; }
 .chip-select select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; color: inherit; height: 100%; padding: 0 36px 0 18px; cursor: pointer; border-radius: 999px; }
 .chip-select::after { content: ''; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
 .chip-select.on select { font-weight: 600; }
