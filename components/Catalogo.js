@@ -2,7 +2,8 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Card from './Card';
-import { digitos, mostrar, deFaixa, noIntervalo } from '@/lib/valor';
+import { digitos, deFaixa, noIntervalo } from '@/lib/valor';
+import CampoValor from './CampoValor';
 const CHAVES = ['bairro', 'tipo', 'de', 'ate', 'quartos', 'ordem'];
 const selecionado = (i) => (i.destaque || /^AC-/.test(i.codigo) ? 1 : 0);
 export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
@@ -56,9 +57,9 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
           {!inicial.tipo && tipos.slice(0, 4).map(([s, n]) => chip('tipo', s, n))}
           {!inicial.tipo && <span className="chips-sep" aria-hidden="true" />}
           <div className={'chip chip-valor' + (f.de || f.ate ? ' on' : '')} role="group" aria-label="Valor">
-            <input inputMode="numeric" autoComplete="off" aria-label="Valor de" placeholder="De R$" value={mostrar(f.de)} onChange={(e) => mudar('de', digitos(e.target.value))} />
+            <CampoValor valor={f.de} aoMudar={(v) => mudar('de', v)} rotulo="Valor de, em milhares de reais" dica="De" />
             <i aria-hidden="true">a</i>
-            <input inputMode="numeric" autoComplete="off" aria-label="Valor até" placeholder="Até R$" value={mostrar(f.ate)} onChange={(e) => mudar('ate', digitos(e.target.value))} />
+            <CampoValor valor={f.ate} aoMudar={(v) => mudar('ate', v)} rotulo="Valor até, em milhares de reais" dica="Até" />
           </div>
           <span className="chips-sep" aria-hidden="true" />
           {chip('quartos', '3', '3+ quartos')}
