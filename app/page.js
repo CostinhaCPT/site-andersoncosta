@@ -3,6 +3,7 @@ import Card from '@/components/Card';
 import BuscaHome from '@/components/BuscaHome';
 import CuradoriaCurta from '@/components/CuradoriaCurta';
 import { imoveis } from '@/lib/imoveis';
+import { opcoesBairros } from '@/lib/bairros-busca';
 import { BAIRROS_M2, FONTE_M2 } from '@/lib/bairros-m2';
 import { brl, num, miniatura } from '@/lib/format';
 import { SITE } from '@/lib/site';
@@ -41,7 +42,7 @@ export default function Home() {
             <span className="eyebrow">Jaraguá do Sul e região · {SITE.creci}</span>
             <h1>Os 3 imóveis certos para a sua família. E eu na visita, do seu lado.</h1>
             <p className="lead">Antes de você sair de casa, comparo o preço com o bairro e te mostro o que cada imóvel tem de melhor para a sua rotina. Na visita, estou lá.</p>
-            <BuscaHome tipos={unicos('tipoSlug', 'tipo')} bairros={unicos('bairroSlug', 'bairro')} />
+            <BuscaHome tipos={unicos('tipoSlug', 'tipo')} bairros={opcoesBairros(imoveis)} />
             <div className="h-hero-ctas">
               <Link href="/simulador-financiamento-imobiliario/" className="h-hero-simular"><b>Simule seu financiamento</b><span>Descubra quanto pode investir e veja os imóveis que cabem no seu plano. Sem CPF.</span></Link>
               <Link href="/curadoria/" className="link-forte">Prefere que eu procure por você? Receba sua curadoria gratuita →</Link>

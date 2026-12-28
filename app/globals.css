@@ -708,7 +708,26 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .multi-rodape { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--borda); padding-top: 10px; }
 .multi-rodape .chip-limpar:disabled { opacity: .4; cursor: default; }
 .btn-pronto { border: 0; border-radius: 999px; background: var(--preto); color: #fff; font: 600 14px var(--corpo); padding: 10px 18px; cursor: pointer; }
-@media (max-width: 680px) { .multi-painel { position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; } .multi-lista { max-height: 45vh; } }
+/* Busca de bairros: nome, cidade quando precisa, quantidade de imóveis e etiquetas dos escolhidos */
+.multi-lista .multi-nome { flex: 1; min-width: 0; font-weight: 400; }
+.multi-lista .multi-nome small { color: var(--texto-3); font-size: 13px; }
+.multi-lista .multi-total { color: var(--texto-3); font-size: 13px; font-variant-numeric: tabular-nums; }
+.multi-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.multi-etiqueta { border: 1px solid var(--borda-campo); border-radius: 999px; background: var(--papel); color: var(--texto); font: 500 13px var(--corpo); padding: 5px 10px; cursor: pointer; }
+.multi-etiqueta i { font-style: normal; margin-left: 4px; color: var(--texto-3); }
+.multi-fundo { display: none; }
+.multi-painel.a-direita { left: auto; right: 0; }
+/* Variante da home: o campo "Bairro" da caixa de busca */
+.busca .busca-bairro { position: relative; padding: 0; }
+.busca-bairro-btn { display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; padding: 12px 18px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; box-sizing: border-box; }
+.busca-bairro-btn b { font-weight: 400; font-size: 15px; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.busca-bairro-btn:focus-visible { outline: 2px solid var(--preto); outline-offset: -2px; border-radius: 12px; }
+.busca-bairro .multi-painel { top: calc(100% + 6px); left: 0; width: min(360px, calc(100vw - 40px)); cursor: default; }
+@media (max-width: 680px) {
+  .multi-fundo { display: block; position: fixed; inset: 0; z-index: 94; background: rgba(7,7,7,.35); }
+  .multi-painel, .busca-bairro .multi-painel { position: fixed; z-index: 95; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 85vh; display: flex; flex-direction: column; border-radius: 18px 18px 0 0; padding: 14px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .multi-lista { max-height: 45vh; flex: 1 1 auto; }
+}
 .chip-valor { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; cursor: text; }
 .chip-valor .cv-pre, .chip-valor .cv-mil { font-weight: inherit; }
 .chip-valor .campo-valor input::placeholder { color: inherit; opacity: .6; }
