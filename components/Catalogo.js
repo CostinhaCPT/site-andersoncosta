@@ -5,6 +5,7 @@ import Card from './Card';
 import { digitos, deFaixa, noIntervalo } from '@/lib/valor';
 import CampoValor from './CampoValor';
 import BairrosMulti from './BairrosMulti';
+import { opcoesBairros, casaBairro } from '@/lib/bairros-busca';
 // Tipo e bairro aceitam vários valores, separados por vírgula na URL (?tipo=casa,geminado&bairro=amizade,centro)
 const varios = (v) => (v ? String(v).split(',').filter(Boolean) : []);
 const CHAVES = ['bairro', 'tipo', 'de', 'ate', 'quartos', 'ordem'];
@@ -37,11 +38,11 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
   const alternar = (k, valor) => mudar(k, f[k] === valor ? '' : valor);
   const alternarVarios = (k, valor) => { const a = varios(f[k]); mudar(k, (a.includes(valor) ? a.filter((x) => x !== valor) : [...a, valor]).join(',')); };
   const tiposSel = varios(f.tipo), bairrosSel = varios(f.bairro);
-  const bairros = [...new Map(lista.map((i) => [i.bairroSlug, i.bairro])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const bairros = useMemo(() => opcoesBairros(lista), [lista]);
   const contaTipo = lista.reduce((m, i) => m.set(i.tipoSlug, (m.get(i.tipoSlug) || 0) + 1), new Map());
   const tipos = [...new Map(lista.map((i) => [i.tipoSlug, i.tipo])).entries()].sort((a, b) => (contaTipo.get(b[0]) || 0) - (contaTipo.get(a[0]) || 0));
   const res = useMemo(() => lista
-    .filter((i) => { const b = varios(f.bairro); return !b.length || b.includes(i.bairroSlug); })
+    .filter((i) => casaBairro(i, varios(f.bairro)))
     .filter((i) => { const t = varios(f.tipo); return !t.length || t.includes(i.tipoSlug); })
     .filter((i) => noIntervalo(i, f.de, f.ate))
     .filter((i) => !f.quartos || i.quartos >= +f.quartos)
@@ -70,7 +71,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
           <span className="chips-sep" aria-hidden="true" />
           {chip('quartos', '3', '3+ quartos')}
           {!inicial.bairro && (
-            <BairrosMulti bairros={bairros} escolhidos={bairrosSel} aoMudar={(a) => mudar('bairro', a.join(','))} />
+            <BairrosMulti opcoes={bairros} escolhidos={bairrosSel} aoMudar={(a) => mudar('bairro', a.join(','))} />
           )}
           {!limpo && <button type="button" className="chip-limpar" onClick={() => { setF({ ...f, bairro: inicial.bairro || '', tipo: inicial.tipo || '', de: '', ate: '', quartos: '' }); window.history.replaceState(null, '', window.location.pathname); }}>Limpar</button>}
         </div>
