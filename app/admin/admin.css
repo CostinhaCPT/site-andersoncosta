@@ -829,3 +829,8 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .adm-esc-fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .adm-item-esp { flex: 1; }
 .adm-barra .adm-link:disabled { opacity: .35; cursor: default; }
+/* comodidades na ficha do imóvel */
+.adm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.adm-chip { border: 1px solid #d0d0d0; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
+.adm-chip.on { background: #111; color: #fff; border-color: #111; }
+.adm-chip small { opacity: .7; font-size: .75rem; }

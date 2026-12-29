@@ -693,6 +693,9 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 .chip { height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--borda-campo); background: #fff; color: var(--texto); font: inherit; font-size: .9rem; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; }
 .chip:hover { border-color: var(--preto); }
 .chip.on { background: var(--preto); color: #fff; border-color: var(--preto); font-weight: 600; }
+.chips-com { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borda, #eee); }
+.chips-com .chip { height: 38px; padding: 0 14px; font-size: .86rem; }
+.chips-nota { flex-basis: 100%; color: var(--texto-3); font-size: .8rem; }
 .chip-select { position: relative; padding: 0; }
 /* Vários bairros: chip que abre um painel com caixas de seleção */
 .multi { position: relative; }
@@ -748,6 +751,8 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: 0 0 auto; height: 40px; padding: 0 15px; }
   .filtros2-base { padding-right: 20px; }
+  .chips-com .chip { height: 36px; padding: 0 12px; }
+  .chips-nota { display: none; }
 }
 .faixa-curadoria { grid-column: 1 / -1; background: var(--preto); color: #fff; border-radius: var(--raio); padding: 40px 48px; display: flex; align-items: center; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; }
 .faixa-curadoria > div { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }

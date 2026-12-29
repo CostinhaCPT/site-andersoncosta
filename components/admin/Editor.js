@@ -7,6 +7,7 @@ import { processarFoto } from '@/lib/admin/imagem';
 import { miniatura, brl } from '@/lib/format';
 import { SITE } from '@/lib/site';
 import { chamarFuncao } from '@/lib/admin/ia';
+import { COMODIDADES } from '@/lib/comodidades';
 
 const NUMEROS = ['preco', 'area', 'terreno', 'quartos', 'suites', 'banheiros', 'vagas', 'condominio', 'iptu', 'ref_m2'];
 const PUBLICOS = ['disponivel', 'reservado'];
@@ -103,7 +104,7 @@ export default function Editor({ imovel, todos, aoFechar }) {
     setMsg('');
     const dados = {
       codigo: f.codigo, slug: (f.slug || '').trim(), status: f.status, titulo: (f.titulo || '').trim(), resumo: f.resumo || null,
-      descricao: f.descricao || null, destaques: linhas(f.destaquesTxt), atencao: linhas(f.atencaoTxt), tipo: f.tipo,
+      descricao: f.descricao || null, destaques: linhas(f.destaquesTxt), atencao: linhas(f.atencaoTxt), tipo: f.tipo, comodidades: f.comodidades || [],
       cidade: f.cidade, bairro: (f.bairro || '').trim(), preco_visivel: f.preco_visivel !== false,
       aceita_permuta: !!f.aceita_permuta, aceita_financiamento: !!f.aceita_financiamento, perfil_ideal: f.perfil_ideal || null,
       fotos: f.fotos, video: videoEmbed(f.video), origem: f.origem || null, codigo_parceiro: f.codigo_parceiro || null,
@@ -209,6 +210,7 @@ export default function Editor({ imovel, todos, aoFechar }) {
           <Campo rotulo="Pontos fortes (um por linha)"><textarea rows={5} value={f.destaquesTxt} onChange={set('destaquesTxt')} /></Campo>
           <Campo rotulo="Notas internas, não aparecem no site (um por linha)"><textarea rows={5} value={f.atencaoTxt} onChange={set('atencaoTxt')} /></Campo>
         </div>
+        <Comodidades f={f} aoMudar={(comodidades, campos) => { setMudou(true); setF((x) => ({ ...x, comodidades, campos })); }} />
         <Campo rotulo="Para quem faz sentido (uso interno e do chat)"><input value={f.perfil_ideal || ''} onChange={set('perfil_ideal')} /></Campo>
       </Bloco>
 
@@ -416,6 +418,34 @@ function Proprietario({ valor, aoMudar, rotulo = 'Proprietário (só você vê)'
           <button type="button" onClick={criar}>+ Criar "{busca}"</button>
         </div>}
       </>}
+    </div>
+  );
+}
+
+const NOME_FONTE = { domus: 'Domus', sartori: 'Rafael Sartori', anuncio: 'anúncio', anderson: 'você' };
+/** Comodidades que viram filtro no site, com a origem de cada uma. O que você liga ou desliga aqui a rotina não desfaz. */
+function Comodidades({ f, aoMudar }) {
+  const lista = f.comodidades || [];
+  const campos = f.campos || {};
+  const fontes = campos.comodidades_fontes || {};
+  const removidas = campos.comodidades_removidas || [];
+  const alternar = (k) => {
+    const on = lista.includes(k);
+    const nf = { ...fontes }; let nr = removidas.filter((x) => x !== k);
+    if (on) { delete nf[k]; nr = [...nr, k]; } else nf[k] = ['anderson'];
+    aoMudar(on ? lista.filter((x) => x !== k) : [...lista, k].sort(), { ...campos, comodidades_fontes: nf, comodidades_removidas: nr });
+  };
+  return (
+    <div className="adm-campo">
+      <span>Comodidades (viram filtro no site)</span>
+      <div className="adm-chips">
+        {COMODIDADES.map(([k, n]) => {
+          const on = lista.includes(k);
+          const de = (fontes[k] || []).map((x) => NOME_FONTE[x] || x).join(', ');
+          return <button key={k} type="button" className={'adm-chip' + (on ? ' on' : '')} title={on ? `Fonte: ${de || 'você'}` : removidas.includes(k) ? 'Você desligou' : ''} onClick={() => alternar(k)}>{n}{on && de ? <small> · {de}</small> : null}</button>;
+        })}
+      </div>
+      <small className="adm-sub">Preenchido pela ficha da Domus, do Rafael Sartori e pelo anúncio. Toque para corrigir; a sua escolha fica valendo.</small>
     </div>
   );
 }

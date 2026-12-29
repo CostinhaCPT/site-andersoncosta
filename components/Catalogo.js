@@ -6,12 +6,14 @@ import { digitos, deFaixa, noIntervalo } from '@/lib/valor';
 import CampoValor from './CampoValor';
 import BairrosMulti from './BairrosMulti';
 import { opcoesBairros, casaBairro } from '@/lib/bairros-busca';
+import { COMODIDADES, temTodas } from '@/lib/comodidades';
 // Tipo e bairro aceitam vários valores, separados por vírgula na URL (?tipo=casa,geminado&bairro=amizade,centro)
 const varios = (v) => (v ? String(v).split(',').filter(Boolean) : []);
-const CHAVES = ['bairro', 'tipo', 'de', 'ate', 'quartos', 'ordem'];
+const CHAVES = ['bairro', 'tipo', 'de', 'ate', 'quartos', 'com', 'ordem'];
 const selecionado = (i) => (i.destaque || /^AC-/.test(i.codigo) ? 1 : 0);
 export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
-  const [f, setF] = useState({ bairro: '', tipo: '', de: '', ate: '', quartos: '', ordem: 'selecionados', ...inicial });
+  const [f, setF] = useState({ bairro: '', tipo: '', de: '', ate: '', quartos: '', com: '', ordem: 'selecionados', ...inicial });
+  const [mais, setMais] = useState(false);
   // Mostra de 24 em 24: com os 349 de uma vez o celular (Safari, Chrome e Brave) travava ou recarregava a página
   const PASSO = 24;
   const [qtd, setQtd] = useState(PASSO);
@@ -29,6 +31,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
     if (n.de) n.de = digitos(n.de); if (n.ate) n.ate = digitos(n.ate);
     const antiga = deFaixa(p.get('faixa')); if (antiga && !n.de && !n.ate) { [n.de, n.ate] = antiga; }
     if (Object.keys(n).length) setF((x) => ({ ...x, ...n }));
+    if (n.com) setMais(true);
   }, []);
   const mudar = (k, valor) => {
     const v = { ...f, [k]: valor }; setF(v);
@@ -46,6 +49,7 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
     .filter((i) => { const t = varios(f.tipo); return !t.length || t.includes(i.tipoSlug); })
     .filter((i) => noIntervalo(i, f.de, f.ate))
     .filter((i) => !f.quartos || i.quartos >= +f.quartos)
+    .filter((i) => temTodas(i, varios(f.com)))
     .sort((a, b) => {
       if (f.ordem === 'menor') return (a.preco || 9e12) - (b.preco || 9e12);
       if (f.ordem === 'novos') return String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')) || (b.preco || 0) - (a.preco || 0);
@@ -53,7 +57,11 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
       return (b.preco || 0) - (a.preco || 0);
     }), [f, lista]);
   const chip = (k, valor, rotulo) => <button key={k + valor} type="button" className={'chip' + (f[k] === valor ? ' on' : '')} aria-pressed={f[k] === valor} onClick={() => alternar(k, valor)}>{rotulo}</button>;
-  const limpo = !f.bairro && !f.tipo && !f.de && !f.ate && !f.quartos;
+  const limpo = !f.bairro && !f.tipo && !f.de && !f.ate && !f.quartos && !f.com;
+  const comSel = varios(f.com);
+  // Só mostra comodidade que existe em pelo menos 1 imóvel da lista; conta quantos têm
+  const contaCom = useMemo(() => { const m = new Map(); lista.forEach((i) => (i.comodidades || []).forEach((c) => m.set(c, (m.get(c) || 0) + 1))); return m; }, [lista]);
+  const comDisp = COMODIDADES.filter(([k]) => contaCom.get(k));
   const nome = tiposSel.length === 1 ? (tipos.find(([s]) => s === tiposSel[0])?.[1] || null) : null;
   const chipTipo = (s, n) => { const on = tiposSel.includes(s); return <button key={'tipo' + s} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => alternarVarios('tipo', s)}>{n}</button>; };
   const itens = res.slice(0, qtd);
@@ -70,11 +78,18 @@ export default function Catalogo({ lista, inicial = {}, curadoria = true }) {
           </div>
           <span className="chips-sep" aria-hidden="true" />
           {chip('quartos', '3', '3+ quartos')}
+          {comDisp.length > 0 && <button type="button" className={'chip chip-mais' + (comSel.length ? ' on' : '')} aria-expanded={mais} onClick={() => setMais(!mais)}>Mais filtros{comSel.length ? ` (${comSel.length})` : ''}</button>}
           {!inicial.bairro && (
             <BairrosMulti opcoes={bairros} escolhidos={bairrosSel} aoMudar={(a) => mudar('bairro', a.join(','))} />
           )}
-          {!limpo && <button type="button" className="chip-limpar" onClick={() => { setF({ ...f, bairro: inicial.bairro || '', tipo: inicial.tipo || '', de: '', ate: '', quartos: '' }); window.history.replaceState(null, '', window.location.pathname); }}>Limpar</button>}
+          {!limpo && <button type="button" className="chip-limpar" onClick={() => { setF({ ...f, bairro: inicial.bairro || '', tipo: inicial.tipo || '', de: '', ate: '', quartos: '', com: '' }); window.history.replaceState(null, '', window.location.pathname); }}>Limpar</button>}
         </div>
+        {mais && comDisp.length > 0 && (
+          <div className="chips chips-com" role="group" aria-label="Comodidades">
+            {comDisp.map(([k, n]) => { const on = comSel.includes(k); return <button key={'com' + k} type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => alternarVarios('com', k)}>{n}</button>; })}
+            <small className="chips-nota">Conferido na ficha do imóvel e no anúncio. Na dúvida, me pergunte antes da visita.</small>
+          </div>
+        )}
         <div className="filtros2-base">
           <span className="num">{res.length} {res.length === 1 ? 'imóvel' : 'imóveis'}{nome && !inicial.tipo ? ` · ${nome}` : ''}</span>
           <label className="ordem">Ordenar por
