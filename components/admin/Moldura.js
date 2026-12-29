@@ -12,16 +12,28 @@ export default function Moldura({ largura, children }) {
     const doc = ref.current?.contentDocument;
     if (!doc) return;
     doc.open(); doc.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0"></body></html>'); doc.close();
+    // Copia o CSS da página para dentro do iframe. Primeiro o texto das regras (funciona mesmo quando o
+    // navegador não carrega <link> clonado num iframe sem endereço, como aconteceu no Brave); se uma folha
+    // não deixa ler as regras, clona o <link> com o endereço completo.
     const copiar = () => {
       doc.head.querySelectorAll('[data-copia]').forEach((n) => n.remove());
-      document.querySelectorAll('link[rel="stylesheet"], style').forEach((n) => { const c = n.cloneNode(true); c.setAttribute('data-copia', ''); doc.head.appendChild(c); });
+      for (const folha of Array.from(document.styleSheets)) {
+        let texto = null;
+        try { texto = Array.from(folha.cssRules || []).map((r) => r.cssText).join('\n'); } catch (e) { texto = null; }
+        if (texto) { const st = doc.createElement('style'); st.setAttribute('data-copia', ''); st.textContent = texto; doc.head.appendChild(st); }
+        else if (folha.href) { const l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = folha.href; l.setAttribute('data-copia', ''); doc.head.appendChild(l); }
+      }
     };
     copiar();
-    const obs = new MutationObserver(copiar); obs.observe(document.head, { childList: true });
+    let espera = null;
+    const agendar = () => { clearTimeout(espera); espera = setTimeout(copiar, 120); };
+    const obs = new MutationObserver(agendar); obs.observe(document.head, { childList: true, subtree: true });
+    // Folhas que terminam de carregar depois (fontes, CSS do construtor) entram na prévia também
+    const tempos = [400, 1500, 4000].map((t) => setTimeout(copiar, t));
     setCorpo(doc.body);
     const ro = new ResizeObserver(() => setAltura(doc.documentElement.scrollHeight));
     ro.observe(doc.body);
-    return () => { obs.disconnect(); ro.disconnect(); };
+    return () => { obs.disconnect(); ro.disconnect(); clearTimeout(espera); tempos.forEach(clearTimeout); };
   }, []);
   return (
     <div className="adm-moldura-ext" style={{ maxWidth: largura || '100%' }}>
