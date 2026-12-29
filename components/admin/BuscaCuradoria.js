@@ -167,12 +167,7 @@ export default function BuscaCuradoria({ im, aoAbrir }) {
       {/* ---------- formulário ---------- */}
       <div className="cur-form">
         <div className="adm-grade2">
-          <label className="adm-campo"><span>Lead (opcional, para ler a conversa com a Lu)</span>
-            <select value={f.lead_id} onChange={(e) => { const l = leads.find((x) => x.id === e.target.value); setF({ ...f, lead_id: e.target.value, nome: l?.nome && !f.nome ? l.nome : f.nome }); }}>
-              <option value="">Sem lead</option>
-              {leads.map((l) => <option key={l.id} value={l.id}>{l.nome || l.whatsapp}</option>)}
-            </select>
-          </label>
+          <LeadBusca valor={f.lead_id} leads={leads} aoMudar={(l) => setF((x) => ({ ...x, lead_id: l?.id || '', nome: l?.nome && !x.nome ? l.nome : x.nome }))} />
           <label className="adm-campo"><span>Nome do cliente</span>
             <input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="Ricardo Silva" />
             {f.nome.trim() && <small className="cur-dica">Link: {SITE.dominio.replace('https://', '')}/curadoria/{f.nome.trim().split(/\s+/)[0].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')}-xxxx</small>}
@@ -372,6 +367,78 @@ export default function BuscaCuradoria({ im, aoAbrir }) {
             </div>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+const fone = (d) => { const s = String(d || '').replace(/\D/g, '').replace(/^55/, ''); return s.length >= 10 ? `(${s.slice(0, 2)}) ${s.slice(2, -4)}-${s.slice(-4)}` : s; };
+
+/**
+ * Busca o lead por nome ou número nos negócios do admin e nos contatos do seu WhatsApp (98913).
+ * Contato do WhatsApp que ainda não tem negócio: ao escolher, o negócio é criado e ligado ao contato e à conversa,
+ * para a curadoria ler o que vocês conversaram.
+ */
+function LeadBusca({ valor, leads, aoMudar }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState({ leads: [], whats: [] });
+  const [buscando, setBuscando] = useState(false);
+  const [escolhido, setEscolhido] = useState(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => { if (valor && !escolhido) { const l = leads.find((x) => x.id === valor); if (l) setEscolhido(l); } if (!valor) setEscolhido(null); }, [valor, leads]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const termo = q.trim(), dig = termo.replace(/\D/g, '');
+    if (termo.length < 2) { setRes({ leads: [], whats: [] }); return; }
+    const t = setTimeout(async () => {
+      setBuscando(true);
+      const porNum = dig.length >= 4;
+      const like = `%${termo.replace(/[%_,()]/g, ' ')}%`;
+      const ql = sb().from('leads').select('id,nome,whatsapp,etapa,canal').not('etapa', 'in', '(venda)').order('ultima_atividade', { ascending: false, nullsFirst: false }).limit(8);
+      const qw = sb().from('wa_contatos').select('telefone,nome,lead_id,conversa_id,ultima_entrada').order('ultima_entrada', { ascending: false, nullsFirst: false }).limit(8);
+      const [{ data: l }, { data: w }] = await Promise.all([
+        porNum ? ql.ilike('whatsapp', `%${dig}%`) : ql.ilike('nome', like),
+        porNum ? qw.ilike('telefone', `%${dig}%`) : qw.ilike('nome', like),
+      ]);
+      const comLead = new Set((l || []).map((x) => x.id));
+      setRes({ leads: l || [], whats: (w || []).filter((x) => !x.lead_id || !comLead.has(x.lead_id)) });
+      setBuscando(false);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const escolherLead = (l) => { setEscolhido(l); setQ(''); aoMudar(l); };
+  const escolherWhats = async (w) => {
+    setErro('');
+    if (w.lead_id) {
+      const { data: l } = await sb().from('leads').select('id,nome,whatsapp,etapa,canal').eq('id', w.lead_id).maybeSingle();
+      if (l) return escolherLead(l);
+    }
+    // contato do seu WhatsApp sem negócio: cria o negócio e liga contato e conversa
+    const { data: novo, error } = await sb().from('leads').insert({ nome: w.nome || null, whatsapp: String(w.telefone).replace(/\D/g, ''), etapa: 'em_conversa', funil: 'compra', canal: 'WhatsApp do Anderson', origem: { canal: 'whatsapp-anderson' }, ultima_atividade: new Date().toISOString() }).select('id,nome,whatsapp,etapa,canal').single();
+    if (error) { setErro('Não consegui criar o negócio: ' + error.message); return; }
+    await sb().from('wa_contatos').update({ lead_id: novo.id }).eq('telefone', w.telefone);
+    if (w.conversa_id) await sb().from('conversas').update({ lead_id: novo.id }).eq('id', w.conversa_id).is('lead_id', null);
+    escolherLead(novo);
+  };
+  const rotulo = (l) => `${l.nome || 'Sem nome'}${l.whatsapp ? ` · ${fone(l.whatsapp)}` : ''}`;
+  const termo = q.trim();
+  return (
+    <div className="adm-campo"><span>Lead (opcional, para ler as conversas)</span>
+      {escolhido ? (
+        <div className="lp-lead-ok"><b>{rotulo(escolhido)}</b><button type="button" className="adm-link" onClick={() => { setEscolhido(null); aoMudar(null); }}>trocar</button></div>
+      ) : (
+        <>
+          <input placeholder="Digite o nome ou o número (busca nos negócios e no seu WhatsApp)" value={q} onChange={(e) => setQ(e.target.value)} />
+          {termo.length >= 2 && (
+            <div className="lp-lead-res">
+              {buscando && <small className="adm-sub">Procurando…</small>}
+              {res.leads.map((l) => <button type="button" key={'l' + l.id} onClick={() => escolherLead(l)}>{rotulo(l)} <small className="adm-sub">· negócio{l.etapa === 'perdido' ? ' perdido' : ''}</small></button>)}
+              {res.whats.map((w) => <button type="button" key={'w' + w.telefone} onClick={() => escolherWhats(w)}>{w.nome || 'Sem nome'} · {fone(w.telefone)} <small className="adm-sub">· seu WhatsApp{w.lead_id ? '' : ' (cria o negócio)'}</small></button>)}
+              {!buscando && !res.leads.length && !res.whats.length && <small className="adm-sub">Ninguém com esse nome ou número nos negócios nem no seu WhatsApp.</small>}
+            </div>
+          )}
+          {erro && <small className="adm-erro">{erro}</small>}
+        </>
       )}
     </div>
   );
