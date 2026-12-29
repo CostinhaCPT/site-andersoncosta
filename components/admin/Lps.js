@@ -38,6 +38,7 @@ function metricas(evs) {
 export default function Lps() {
   const [lps, setLps] = useState(null);
   const [eventos, setEventos] = useState([]);
+  const [esperando, setEsperando] = useState({});
   const [erro, setErro] = useState('');
   const [editando, setEditando] = useState(null);
   const [criando, setCriando] = useState(null);
@@ -50,6 +51,9 @@ export default function Lps() {
     setLps(data);
     const { data: ev } = await sb().from('lp_eventos').select('lp_id,tipo,sessao,dados,id').gte('criado_em', new Date(Date.now() - 90 * 864e5).toISOString()).limit(5000);
     setEventos(ev || []);
+    // Curadorias da busca do site esperando: saem sozinhas no horário marcado se você não aprovar antes
+    const { data: bs } = await sb().from('buscas').select('lp_id,publicar_em').eq('status', 'aguardando');
+    setEsperando(Object.fromEntries((bs || []).map((b) => [b.lp_id, b.publicar_em])));
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -85,7 +89,9 @@ export default function Lps() {
                     <small>{l.tipo === 'curadoria' ? `Curadoria${l.leads?.nome ? ` para ${l.leads.nome}` : ''}` : 'Campanha'} · {dataCurta(l.atualizado_em)}</small>
                     <small>{m.sessoes} {m.sessoes === 1 ? 'visita' : 'visitas'} · {l.tipo === 'curadoria' ? `${m.visitar} "quero visitar"` : `${m.leads} leads · ${m.conv.toFixed(1)}% conversão`}</small>
                   </span>
-                  <span className={`adm-status ${l.status === 'publicada' ? 's-disponivel' : 's-rascunho'}`}>{l.status === 'publicada' ? 'No ar' : 'Rascunho'}</span>
+                  {esperando[l.id] && l.status !== 'publicada'
+                    ? <span className="adm-status s-reservado" title="Veio da busca do site. Publique para mandar agora, ou arquive para cancelar.">Sai sozinha às {new Date(esperando[l.id]).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    : <span className={`adm-status ${l.status === 'publicada' ? 's-disponivel' : 's-rascunho'}`}>{l.status === 'publicada' ? 'No ar' : 'Rascunho'}</span>}
                 </button>
               </li>
             );

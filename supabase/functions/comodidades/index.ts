@@ -45,7 +45,18 @@ function achar(texto: string, re: RegExp) {
   }
   return false;
 }
-function tagsDoTexto(t: string) { return Object.entries(REGRAS).filter(([, re]) => achar(t, re)).map(([k]) => k); }
+/** Alguma menção ficou de fora só por ser futura ("espaço para piscina")? */
+function soFuturo(texto: string, re: RegExp) {
+  const g = new RegExp(re.source, "g");
+  for (const m of texto.matchAll(g)) { const antes = texto.slice(Math.max(0, (m.index ?? 0) - 40), m.index); if (FUTURO.test(antes) && !NEGA.test(antes)) return true; }
+  return false;
+}
+function tagsDoTexto(t: string) {
+  const tags = Object.entries(REGRAS).filter(([, re]) => achar(t, re)).map(([k]) => k);
+  // terreno que comporta piscina é um ponto a favor para quem quer construir uma
+  if (!tags.includes("piscina") && soFuturo(t, /piscina/)) tags.push("espaco_piscina");
+  return tags;
+}
 
 function mobilia(campoDomus: string | null, texto: string): "mobiliado" | "semimobiliado" | null {
   const c = norm(campoDomus);
@@ -137,6 +148,7 @@ async function rodar(body: any) {
         for (const k of tagsDoTexto(nosso)) marcar(k, "anuncio");
         if (!mob && !dom) { const m3 = mobilia(c.mobiliado ?? null, nosso); if (m3) marcar(m3, "anuncio"); }
         if (fontes.mobiliado && fontes.semimobiliado) delete fontes.mobiliado;
+        if (fontes.piscina) delete fontes.espaco_piscina;
         // a correção do Anderson no admin vale: o que ele ligou fica, o que ele desligou não volta
         for (const [k, v] of Object.entries(c.comodidades_fontes ?? {})) if ((v as string[]).includes("anderson")) marcar(k, "anderson");
         for (const k of c.comodidades_removidas ?? []) delete fontes[k];
