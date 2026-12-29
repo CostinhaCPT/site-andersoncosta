@@ -79,6 +79,9 @@ Deno.serve(async (req) => {
   if (body.acao === "lp") {
     try { return json(await montarLp(sb, body), 200, origin); } catch (e) { console.error("lp", e); return json({ erro: String((e as Error).message ?? e) }, 500, origin); }
   }
+  if (body.acao === "porque") {
+    try { return json(await escreverPorque(sb, body), 200, origin); } catch (e) { console.error("porque", e); return json({ erro: String((e as Error).message ?? e) }, 500, origin); }
+  }
   if (body.acao === "wa_enviar") {
     try { return json(await waEnviar(body), 200, origin); } catch (e) { console.error("wa", e); return json({ erro: String((e as Error).message ?? e) }, 500, origin); }
   }
@@ -231,6 +234,32 @@ Regras de estrutura:
 - Campanha (anúncio): o hero precisa conversar com o público e o ângulo informados, com promessa concreta e verdadeira. Use 4 a 6 blocos. Inclua formulario. O cta_acao do hero deve ser "formulario".
 - Nada de urgência falsa, escassez inventada, depoimento inventado ou número que não veio nos fatos.
 - Cada bloco deve ter um motivo para existir. Menos é mais.`;
+
+// "Por que escolhi" de um imóvel na curadoria: 1 ou 2 frases, primeira pessoa, só pontos positivos,
+// ligando o imóvel ao perfil do lead. Usa só os fatos do imóvel e o que o lead contou.
+async function escreverPorque(sb: any, body: Record<string, any>) {
+  const codigo = String(body.codigo ?? "").toUpperCase();
+  if (!codigo) throw new Error("escolha o imóvel");
+  const { data: i } = await sb.from("imoveis").select("codigo,titulo,tipo,bairro,cidade,preco,area,terreno,quartos,suites,vagas,resumo,destaques,perfil_ideal").eq("codigo", codigo).maybeSingle();
+  if (!i) throw new Error("imóvel não encontrado");
+  let leadTxt = "";
+  if (body.lead_id) {
+    const { data: l } = await sb.from("leads").select("nome,objetivo,regioes,perfil,prazo,motivacao,faixa_investimento,pagamento,decisores,notas,prazo_compra").eq("id", body.lead_id).maybeSingle();
+    if (l) leadTxt = Object.entries(l).filter(([, v]) => v != null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\n");
+  }
+  const fatos = `${i.titulo}. ${i.tipo} em ${i.bairro}, ${i.cidade}. Preço ${i.preco ?? "sob consulta"}. ${i.area ?? "?"} m², ${i.quartos ?? 0} quartos, ${i.suites ?? 0} suítes, ${i.vagas ?? 0} vagas.${i.terreno ? ` Terreno ${i.terreno} m².` : ""} Destaques: ${(i.destaques ?? []).join("; ")}. ${i.resumo ?? ""} Perfil ideal: ${i.perfil_ideal ?? ""}`;
+  const system = `Você é a copywriter de Anderson Costa, corretor de imóveis em Jaraguá do Sul (CRECI SC 68594). Escreva o "Por que escolhi" de um imóvel numa curadoria feita para um cliente: 1 ou 2 frases, no máximo 45 palavras, em primeira pessoa (voz do Anderson), ligando o imóvel ao que a pessoa contou (rotina, família, região, orçamento). Regras: só pontos positivos e fatos reais; nunca invente dado; nada de defeito, ressalva ou "ponto de atenção"; sem travessão, sem exclamação e sem clichê ("imperdível", "oportunidade única", "no coração de"); preço, se citar, completo (ex.: R$ 750.000). Se não houver perfil do lead, ligue o imóvel ao perfil ideal dele. Responda só com o texto.`;
+  const pedido = [`Imóvel ${i.codigo}: ${fatos}`, leadTxt ? `Perfil do cliente:\n${leadTxt}` : "Sem perfil do cliente.", body.notas ? `Notas do Anderson: ${String(body.notas).slice(0, 1500)}` : "", body.atual ? `Texto atual (melhore, mantendo o que for verdade): ${String(body.atual).slice(0, 600)}` : ""].filter(Boolean).join("\n\n");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": ANTHROPIC, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: await modelo(), max_tokens: 300, system, messages: [{ role: "user", content: pedido }] }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error("falha na IA");
+  const t = (j.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join(" ");
+  return { porque: limpar(t).replace(/^["“]|["”]$/g, "") };
+}
 
 async function montarLp(sb: any, body: Record<string, any>) {
   const codigos: string[] = (body.codigos ?? []).map((c: string) => String(c).toUpperCase()).slice(0, 8);
