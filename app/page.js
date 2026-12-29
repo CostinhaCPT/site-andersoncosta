@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Card from '@/components/Card';
+import BuscaInteligente from '@/components/BuscaInteligente';
 import BuscaHome from '@/components/BuscaHome';
 import CuradoriaCurta from '@/components/CuradoriaCurta';
 import { imoveis } from '@/lib/imoveis';
@@ -66,6 +67,13 @@ export default function Home() {
           <div><b>Preço comparado ao bairro</b><span>O m² de cada imóvel contra a mediana da região.</span></div>
           <div><b>Fatos, por escrito</b><span>Cada ficha traz metragem, preço do m² e o que o imóvel tem de melhor.</span></div>
           <div><b className="num">{imoveis.length} imóveis à venda aqui</b><span>Os meus e os de corretores parceiros, num só lugar.</span></div>
+        </div>
+      </section>
+
+      <section className="sec2 sec2-bi">
+        <div className="wrap" style={{ maxWidth: 980 }}>
+          <span className="eyebrow">Busca do seu jeito</span>
+          <BuscaInteligente titulo="Descreva o imóvel dos seus sonhos" />
         </div>
       </section>
 

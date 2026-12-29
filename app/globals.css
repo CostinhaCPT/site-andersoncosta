@@ -1061,3 +1061,40 @@ h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: -.005em; }
 @media (min-width: 1081px) { .menu a, .menu-conversar { white-space: nowrap; } }
 @media (min-width: 1081px) and (max-width: 1360px) { .menu { gap: 18px; font-size: .86rem; } .menu-conversar { padding: 0 14px; } }
 @media (min-width: 1081px) and (max-width: 1200px) { .menu { gap: 13px; font-size: .84rem; } .topo .logo img { height: 18px; } }
+
+/* Busca inteligente */
+.bi { display: grid; gap: 18px; }
+.bi-busca { display: grid; gap: 10px; }
+.bi-busca label { display: grid; gap: 4px; }
+.bi-busca label b { font-size: 1.15rem; font-weight: 600; }
+.bi-busca label span { color: var(--texto-2); font-size: .9rem; }
+.bi-busca textarea { width: 100%; border: 1px solid var(--borda-campo); border-radius: 14px; padding: 14px 16px; font: inherit; font-size: 1rem; line-height: 1.45; resize: vertical; background: #fff; }
+.bi-busca textarea:focus { outline: 2px solid var(--preto); outline-offset: 1px; }
+.bi-busca .btn { justify-self: start; }
+.bi-erro { color: #b42318; font-size: .9rem; }
+.bi-entendi { font-size: .95rem; color: var(--texto-2); }
+.bi-entendi span { font-weight: 600; color: var(--texto); }
+.bi-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.bi-card { display: grid; grid-template-rows: 200px auto; border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; background: #fff; color: inherit; text-decoration: none; }
+.bi-card:hover { border-color: var(--preto); }
+.bi-foto { background: #eee center/cover no-repeat; }
+.bi-info { display: grid; gap: 6px; padding: 14px 16px 16px; }
+.bi-info small { display: flex; justify-content: space-between; gap: 8px; color: var(--texto-2); font-size: .82rem; }
+.bi-info small b { color: var(--texto); }
+.bi-info > b { font-weight: 600; line-height: 1.3; }
+.bi-motivos { font-size: .82rem; color: var(--texto-2); }
+.bi-cta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; background: var(--preto); color: #fff; border-radius: var(--raio); padding: 24px 28px; }
+.bi-cta > div { display: grid; gap: 4px; max-width: 640px; }
+.bi-cta b { font-size: 1.15rem; font-weight: 600; }
+.bi-cta span { color: var(--prata, #cfcfcf); font-size: .92rem; }
+.bi-cta .btn { background: #fff; color: var(--preto); }
+.bi-form h3 { margin-bottom: 12px; }
+.bi-dica { font-size: .85rem; color: var(--texto-2); margin: 2px 0 8px; }
+.bi-aceite { display: flex; gap: 10px; align-items: flex-start; font-size: .82rem; color: var(--texto-2); margin: 6px 0 14px; }
+.bi-aceite input { margin-top: 3px; }
+.bi-pronto { display: grid; gap: 8px; justify-items: start; }
+.bi-pronto b { font-size: 1.15rem; }
+.sec-bi { padding: 8px 0 40px; }
+@media (max-width: 860px) { .bi-cards { grid-template-columns: 1fr; } .bi-card { grid-template-rows: 180px auto; } }
+@media (max-width: 600px) { .bi-cta { padding: 20px; } .bi-cta .btn, .bi-busca .btn { width: 100%; justify-self: stretch; } }
+.sec2-bi { padding: 72px 0; }
