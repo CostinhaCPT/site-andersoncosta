@@ -39,6 +39,9 @@ const paragrafos = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.trim()).
 
 // Imóvel principal da página: o primeiro bloco que aponta para um código
 export function imovelPrincipal(lp, imoveis) {
+  // O imóvel escolhido para o banner manda; sem ele, vale o primeiro bloco de um imóvel só
+  const h = lp.hero?.codigo && imoveis[String(lp.hero.codigo).toUpperCase()];
+  if (h) return h;
   for (const b of lp.blocos || []) {
     const c = b.dados?.codigo;
     if (c && imoveis[String(c).toUpperCase()]) return imoveis[String(c).toUpperCase()];

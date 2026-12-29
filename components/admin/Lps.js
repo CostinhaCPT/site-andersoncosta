@@ -10,6 +10,7 @@ import { mapearImovel } from '@/lib/mapear.mjs';
 import { SITE } from '@/lib/site';
 import Render from '@/components/lp/Render';
 import BuscaCuradoria from './BuscaCuradoria';
+import EscolherImovel, { FotosDoImovel } from './EscolherImovel';
 
 const COLS_IM = 'codigo,slug,status,titulo,resumo,descricao,destaques,atencao,tipo,cidade,bairro,preco,preco_visivel,area,terreno,quartos,suites,banheiros,vagas,condominio,iptu,aceita_permuta,aceita_financiamento,fotos,video,ref_m2,ref_amostra';
 // Curadorias da busca inteligente têm link com o nome do cliente (/curadoria/ricardo-k7p2); as demais seguem em /lp/
@@ -213,7 +214,28 @@ function NovaLp({ modelo, tipo, im, aoFechar, aoCriar }) {
 }
 
 function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
-  const [f, setF] = useState(() => ({ ...lp, hero: { ...(lp.hero || {}) }, blocos: lp.blocos || [], opcoes: lp.opcoes || {} }));
+  const [f, setFBase] = useState(() => ({ ...lp, hero: { ...(lp.hero || {}) }, blocos: lp.blocos || [], opcoes: lp.opcoes || {} }));
+  // Desfazer e refazer: guarda até 80 versões; digitação seguida (menos de 0,8 s) conta como um passo só
+  const hist = useRef({ passado: [], futuro: [], ultimo: 0 });
+  const [, setVersao] = useState(0);
+  const setF = useCallback((v) => setFBase((x) => {
+    const n = typeof v === 'function' ? v(x) : v;
+    if (n === x) return x;
+    const h = hist.current, agora = Date.now();
+    if (agora - h.ultimo > 800) { h.passado.push(x); if (h.passado.length > 80) h.passado.shift(); }
+    h.ultimo = agora; h.futuro = [];
+    return n;
+  }), []);
+  const desfazer = useCallback(() => setFBase((x) => { const h = hist.current; if (!h.passado.length) return x; h.futuro.push(x); h.ultimo = 0; setVersao((n) => n + 1); return { ...h.passado.pop(), status: x.status }; }), []);
+  const refazer = useCallback(() => setFBase((x) => { const h = hist.current; if (!h.futuro.length) return x; h.passado.push(x); h.ultimo = 0; setVersao((n) => n + 1); return { ...h.futuro.pop(), status: x.status }; }), []);
+  useEffect(() => {
+    const tecla = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+      const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault(); if (e.shiftKey) refazer(); else desfazer();
+    };
+    window.addEventListener('keydown', tecla); return () => window.removeEventListener('keydown', tecla);
+  }, [desfazer, refazer]);
   const [aberto, setAberto] = useState(null);
   const [vista, setVista] = useState('editar');
   const [msg, setMsg] = useState('');
@@ -246,7 +268,7 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
     const { error } = await sb().from('lps').update(dados).eq('id', lp.id);
     setSalvando(false);
     if (error) { setMsg('Não salvou: ' + (error.message.includes('duplicate') ? 'esse endereço já existe' : error.message)); return false; }
-    setF((x) => ({ ...x, status: dados.status })); setMudou(true);
+    setFBase((x) => ({ ...x, status: dados.status })); setMudou(true);
     setMsg(status === 'publicada' ? 'Página no ar.' : status === 'rascunho' ? 'Página tirada do ar.' : 'Salvo.');
     return true;
   };
@@ -326,7 +348,12 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
                 <select value={f.hero.cta_acao || 'rolar'} onChange={setHero('cta_acao')}><option value="rolar">Conteúdo da página</option><option value="formulario">Formulário</option><option value="whatsapp">WhatsApp</option></select>
               </label>
             </div>
-            <FotoUnica valor={f.hero.imagem} pasta={`lps/${lp.id}`} aoMudar={(u) => setF((x) => ({ ...x, hero: { ...x.hero, imagem: u } }))} rotulo="Imagem de fundo (vazio = foto do primeiro imóvel)" />
+            <EscolherImovel im={im} rotulo="Imóvel do banner" valor={f.hero.codigo || ''} aoMudar={(c) => setF((x) => ({ ...x, hero: { ...x.hero, codigo: c, imagem: im.mapa[c]?.fotos?.[0] || x.hero.imagem || '' } }))} />
+            {f.hero.codigo && im.mapa[f.hero.codigo] && (<>
+              <span className="adm-esc-rotulo">Foto do banner</span>
+              <FotosDoImovel i={im.mapa[f.hero.codigo]} valor={f.hero.imagem} aoMudar={(u) => setF((x) => ({ ...x, hero: { ...x.hero, imagem: u } }))} />
+            </>)}
+            <FotoUnica valor={f.hero.imagem} pasta={`lps/${lp.id}`} aoMudar={(u) => setF((x) => ({ ...x, hero: { ...x.hero, imagem: u } }))} rotulo={f.hero.codigo ? 'Ou envie outra imagem' : 'Imagem de fundo (vazio = foto do primeiro imóvel da lista)'} />
           </div>
 
           <h2 className="adm-secao">Blocos <small className="adm-sub">arraste para reordenar</small></h2>
@@ -382,6 +409,8 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
       <div className="adm-barra">
         <div className="adm-acoes">
           {msg && <span className="adm-msg">{msg}</span>}
+          <button className="adm-link" disabled={!hist.current.passado.length} onClick={desfazer} title="Desfazer (Ctrl ou ⌘ + Z)">↶ Desfazer</button>
+          <button className="adm-link" disabled={!hist.current.futuro.length} onClick={refazer} title="Refazer (Ctrl ou ⌘ + Shift + Z)">↷ Refazer</button>
           <button className="adm-link" onClick={arquivar}>Arquivar</button>
           {f.tipo === 'campanha' && <button className="adm-link" onClick={variante}>Criar variante B</button>}
           {f.status === 'publicada'
@@ -405,13 +434,7 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
   const campo = (k, rot, area) => (
     <label className="adm-campo"><span>{rot}</span>{area ? <textarea rows={area} value={d[k] || ''} onChange={(e) => aoMudar({ [k]: e.target.value })} /> : <input value={d[k] || ''} onChange={(e) => aoMudar({ [k]: e.target.value })} />}</label>
   );
-  const seletorUm = (
-    <label className="adm-campo"><span>Imóvel</span>
-      <select value={d.codigo || ''} onChange={(e) => aoMudar({ codigo: e.target.value })}>
-        <option value="">Escolha…</option>{im.lista.map((i) => <option key={i.codigo} value={i.codigo}>{i.codigo} · {i.titulo}</option>)}
-      </select>
-    </label>
-  );
+  const seletorUm = <EscolherImovel im={im} valor={d.codigo || ''} aoMudar={(c) => aoMudar({ codigo: c })} />;
   switch (b.tipo) {
     case 'imoveis': {
       const itens = d.itens || [];
@@ -426,14 +449,11 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
             <div key={k} className="adm-item">
               <div className="adm-item-topo">
                 <b>{k + 1}.</b>
-                {it.avulso ? <span>Imóvel de parceiro</span> : (
-                  <select value={it.codigo || ''} onChange={(e) => setItem(k, { codigo: e.target.value })}>
-                    <option value="">Escolha…</option>{im.lista.map((i) => <option key={i.codigo} value={i.codigo}>{i.codigo} · {i.titulo}</option>)}
-                  </select>
-                )}
+                {it.avulso ? <span>Imóvel de parceiro</span> : <span className="adm-item-esp" />}
                 <button onClick={() => moverItem(k, k - 1)}>↑</button><button onClick={() => moverItem(k, k + 1)}>↓</button>
                 <button onClick={() => aoMudar({ itens: itens.filter((_, n) => n !== k) })}>×</button>
               </div>
+              {!it.avulso && <EscolherImovel im={im} rotulo={null} valor={it.codigo || ''} abrirJa={!it.codigo} aoMudar={(c) => setItem(k, { codigo: c })} />}
               {it.avulso && <Avulso a={it.avulso} pasta={pasta} aoMudar={(a) => setItem(k, { avulso: { ...it.avulso, ...a } })} />}
               <label className="adm-campo"><span>Por que escolhi</span><textarea rows={2} value={it.porque || ''} onChange={(e) => setItem(k, { porque: e.target.value })} /></label>
               <label className="adm-campo"><span>Nota interna (não aparece na página)</span><input value={it.atencao || ''} onChange={(e) => setItem(k, { atencao: e.target.value })} /></label>
