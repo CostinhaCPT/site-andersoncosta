@@ -370,7 +370,7 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
                   <button aria-label="Duplicar" title="Duplicar" onClick={() => duplicar(i)}>⧉</button>
                   <button aria-label="Remover" title="Remover" onClick={() => remover(b.id)}>×</button>
                 </div>
-                {aberto === b.id && <div className="adm-blk-corpo"><EditorBloco b={b} tipoLp={f.tipo} im={im} pasta={`lps/${lp.id}`} aoMudar={(d) => setBloco(b.id, d)} /></div>}
+                {aberto === b.id && <div className="adm-blk-corpo"><EditorBloco b={b} tipoLp={f.tipo} im={im} pasta={`lps/${lp.id}`} leadId={lp.lead_id} aoMudar={(d) => setBloco(b.id, d)} /></div>}
               </div>
             ))}
           </div>
@@ -422,6 +422,29 @@ function EditorLp({ lp, im, eventos, aoFechar, aoAbrir }) {
   );
 }
 
+/** Campo "Por que escolhi" com botão para a IA escrever (ou melhorar) o texto a partir do imóvel e do perfil do lead. */
+function PorqueIa({ it, leadId, aoMudar }) {
+  const [ia, setIa] = useState(false);
+  const [erro, setErro] = useState('');
+  const escrever = async () => {
+    if (!it.codigo && !it.avulso) return setErro('Escolha o imóvel primeiro.');
+    if (it.avulso) return setErro('A IA escreve só para imóveis do catálogo.');
+    setIa(true); setErro('');
+    try { const r = await chamarAdmin({ acao: 'porque', codigo: it.codigo, lead_id: leadId || null, atual: it.porque || '' }); if (r.porque) aoMudar(r.porque); }
+    catch (e) { setErro(String(e?.message || e)); }
+    setIa(false);
+  };
+  return (
+    <label className="adm-campo">
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Por que escolhi
+        <button type="button" className="adm-btn adm-btn-mini" style={{ marginLeft: 'auto' }} disabled={ia} onClick={(e) => { e.preventDefault(); escrever(); }}>{ia ? 'Escrevendo…' : it.porque ? '✦ Melhorar com IA' : '✦ Escrever com IA'}</button>
+      </span>
+      <textarea rows={2} value={it.porque || ''} onChange={(e) => aoMudar(e.target.value)} />
+      {erro && <small className="adm-erro">{erro}</small>}
+    </label>
+  );
+}
+
 function resumoBloco(b) {
   const d = b.dados || {};
   if (b.tipo === 'imoveis') return `${(d.itens || []).length} imóve${(d.itens || []).length === 1 ? 'l' : 'is'}`;
@@ -429,7 +452,7 @@ function resumoBloco(b) {
   return d.titulo || '';
 }
 
-function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
+function EditorBloco({ b, tipoLp, im, pasta, leadId, aoMudar }) {
   const d = b.dados || {};
   const campo = (k, rot, area) => (
     <label className="adm-campo"><span>{rot}</span>{area ? <textarea rows={area} value={d[k] || ''} onChange={(e) => aoMudar({ [k]: e.target.value })} /> : <input value={d[k] || ''} onChange={(e) => aoMudar({ [k]: e.target.value })} />}</label>
@@ -455,7 +478,7 @@ function EditorBloco({ b, tipoLp, im, pasta, aoMudar }) {
               </div>
               {!it.avulso && <EscolherImovel im={im} rotulo={null} valor={it.codigo || ''} abrirJa={!it.codigo} aoMudar={(c) => setItem(k, { codigo: c })} />}
               {it.avulso && <Avulso a={it.avulso} pasta={pasta} aoMudar={(a) => setItem(k, { avulso: { ...it.avulso, ...a } })} />}
-              <label className="adm-campo"><span>Por que escolhi</span><textarea rows={2} value={it.porque || ''} onChange={(e) => setItem(k, { porque: e.target.value })} /></label>
+              <PorqueIa it={it} leadId={leadId} aoMudar={(v) => setItem(k, { porque: v })} />
               <label className="adm-campo"><span>Nota interna (não aparece na página)</span><input value={it.atencao || ''} onChange={(e) => setItem(k, { atencao: e.target.value })} /></label>
             </div>
           ))}
