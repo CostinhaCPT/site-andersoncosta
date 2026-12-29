@@ -834,3 +834,9 @@ html:has(.adm-casca) { overscroll-behavior-x: none; }
 .adm-chip { border: 1px solid #d0d0d0; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
 .adm-chip.on { background: #111; color: #fff; border-color: #111; }
 .adm-chip small { opacity: .7; font-size: .75rem; }
+/* Mais filtros na lista de imóveis */
+.adm-mais { border: 1px solid #e5e5e5; border-radius: 12px; padding: 12px; margin: 0 0 14px; display: flex; flex-direction: column; gap: 10px; background: #fafafa; }
+.adm-mais-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adm-mais-linha select, .adm-mais-linha input { min-width: 140px; flex: 1 1 140px; }
+.adm-chip small { opacity: .6; }
+.adm-com { display: block; color: #555; font-size: .78rem; margin-top: 2px; }
