@@ -430,26 +430,34 @@ function Conversa({ c, aoAbrir, aoDevolver, compacta }) {
   );
 }
 
-// Envia a mensagem do Anderson direto do painel, pelo número dele (98913). Fora da janela de 24 h usa o modelo aprovado;
-// se nada der, oferece abrir o WhatsApp como último recurso.
-function EnviarDireto({ texto, tarefaId, leadId, telefone, reaquecerId, aoEnviado, aoAbrirFora }) {
-  const [estado, setEstado] = useState('');
-  const [msg, setMsg] = useState('');
-  const enviar = async () => {
-    if (!String(texto || '').trim()) return;
-    setEstado('enviando'); setMsg('');
-    try {
-      const r = await chamarFuncao('assistente', { acao: 'enviar_lead', texto: String(texto).trim(), tarefa_id: tarefaId || undefined, lead_id: leadId || undefined, telefone, reaquecer_id: reaquecerId || undefined });
-      if (r?.ok) { setEstado('ok'); setMsg(r.via === 'agendado' ? 'Na fila: o cliente não escreve há mais de 24 h, então a mensagem sai sozinha pelo seu número assim que a Meta liberar o modelo de retomada.' : r.via === '98913-modelo' ? 'Enviado pelo seu número (modelo de retomada).' : r.via === '9545' ? 'Enviado pelo número do site.' : 'Enviado pelo seu número.'); setTimeout(() => aoEnviado?.(), r.via === 'agendado' ? 4000 : 1200); return; }
-      setEstado('fora');
-      setMsg(r?.erro || 'Não consegui enviar.');
-    } catch (e) { setEstado('fora'); setMsg('Não consegui enviar: ' + e.message); }
+// Mensagem sugerida: o Anderson copia e envia pelo WhatsApp dele (o envio pelo admin saiu em 28/12).
+// "Abrir no WhatsApp" abre a conversa do contato já com o texto; "Enviei" tira o item da lista.
+// A mensagem enviada pelo celular volta para o admin sozinha pela coexistência do número 98913.
+function EnviarDireto({ texto, leadId, telefone, aoEnviado, aoAbrirFora }) {
+  const [copiado, setCopiado] = useState(false);
+  const [feito, setFeito] = useState(false);
+  const fone = String(telefone || '').replace(/\D/g, '');
+  const limpo = String(texto || '').trim();
+  const copiar = async () => {
+    if (!limpo) return;
+    try { await navigator.clipboard.writeText(limpo); }
+    catch {
+      const t = document.createElement('textarea'); t.value = limpo; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove();
+    }
+    setCopiado(true); setTimeout(() => setCopiado(false), 2500);
   };
-  if (estado === 'ok') return <small className="dia-env-ok">✓ {msg}</small>;
+  const enviei = async () => {
+    setFeito(true);
+    if (leadId) await sb().from('leads').update({ ultima_atividade: new Date().toISOString() }).eq('id', leadId);
+    setTimeout(() => aoEnviado?.(), 600);
+  };
+  if (feito) return <small className="dia-env-ok">✓ Marcado como enviado</small>;
   return (
     <>
-      <button className="adm-btn adm-whats" disabled={estado === 'enviando'} onClick={enviar}>{estado === 'enviando' ? 'Enviando…' : 'Enviar agora'}</button>
-      {estado === 'fora' && <small className="adm-erro">{msg} <a className="adm-link" href={`https://wa.me/${String(telefone).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener" onClick={() => aoAbrirFora?.()}>abrir no WhatsApp</a></small>}
+      <button type="button" className="adm-btn adm-primario" disabled={!limpo} onClick={copiar}>{copiado ? 'Copiado ✓' : 'Copiar'}</button>
+      {fone && <a className="adm-btn adm-whats" href={`https://wa.me/${fone}${limpo ? '?text=' + encodeURIComponent(limpo) : ''}`} target="_blank" rel="noopener" onClick={() => aoAbrirFora?.()}>Abrir no WhatsApp</a>}
+      {!aoAbrirFora && <button type="button" className="adm-link" onClick={enviei}>Enviei</button>}
     </>
   );
 }
