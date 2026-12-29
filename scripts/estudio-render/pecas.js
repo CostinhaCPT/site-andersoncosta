@@ -176,6 +176,88 @@ async function storyDeCapa(capa, chamada) {
   return cv;
 }
 
+// ------------------------------------------------------------------ Stories de imóvel (v2, dez/2026)
+// Foto respira no meio; texto só na base, montado de baixo para cima e fora das áreas da interface
+// do Instagram (cerca de 250 px no topo e 340 px embaixo). Dados curtos, preço em destaque e uma chamada.
+const CH = '"Cooper Hewitt", "Helvetica Neue", Arial, sans-serif';
+const TIPOS = { 'casa-geminada': 'Casa geminada', geminado: 'Casa geminada', sobrado: 'Sobrado', casa: 'Casa', apartamento: 'Apartamento', cobertura: 'Cobertura', terreno: 'Terreno', 'casa-condominio': 'Casa em condomínio' };
+const nomeTipo = (t) => TIPOS[String(t || '').toLowerCase()] || (String(t || 'Imóvel').replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()));
+
+/** Área só entra se o valor por m² for plausível; fora disso o dado provavelmente está errado no cadastro. */
+export function areaConfiavel(im) {
+  const a = Number(im.area), p = Number(im.preco);
+  if (!a || a < 30) return false;
+  if (!p) return true;
+  const m = p / a;
+  return m >= 2000 && m <= 10000;
+}
+
+export function dadosStory(im) {
+  const d = [];
+  if (im.quartos) d.push(`${im.quartos} ${im.quartos > 1 ? 'quartos' : 'quarto'}`);
+  if (im.suites) d.push(`${im.suites} ${im.suites > 1 ? 'suítes' : 'suíte'}`);
+  if (im.vagas) d.push(`${im.vagas} ${im.vagas > 1 ? 'vagas' : 'vaga'}`);
+  if (areaConfiavel(im)) d.push(`${Number(im.area).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} m²`);
+  return d.slice(0, 4);
+}
+
+async function storyImovel(im, foto, opc = {}) {
+  await carregarFontes(); await carregarBarlow();
+  const H = H_STORY, cv = novo(H), ctx = cv.getContext('2d');
+  ctx.fillStyle = '#0c0c0c'; ctx.fillRect(0, 0, W, H);
+  const img = foto ? await imagem(absoluta(foto)).catch(() => null) : null;
+  if (!img) throw new Error('foto da capa não carregou');
+  cobrir(ctx, img, 0, 0, W, H, 1, 0, opc.dy || 0);
+
+  // escurece só onde há texto: topo (logo) e base (dados); o meio fica com a foto limpa
+  let g = ctx.createLinearGradient(0, 0, 0, H * 0.24);
+  g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.24);
+  g = ctx.createLinearGradient(0, H * 0.45, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0.88)');
+  ctx.fillStyle = g; ctx.fillRect(0, H * 0.45, W, H * 0.55);
+
+  const logo = await imagem('/marca/anderson-costa-empilhado-branco.svg').catch(() => null);
+  if (logo) { const lw = W * 0.17, lh = lw * logo.height / logo.width; ctx.drawImage(logo, (W - lw) / 2, 250, lw, lh); }
+
+  const x = W * 0.08, larg = W * 0.84;
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  const yCreci = 1572, phCta = W * 0.085, yCta = yCreci - W * 0.05 - phCta;
+  const temPreco = im.preco && im.preco_visivel !== false;
+  const yPreco = yCta - W * 0.06;
+  const yDados = temPreco ? yPreco - W * 0.1 : yCta - W * 0.06;
+
+  ctx.font = `400 ${Math.round(W * 0.022)}px ${BAR}`; ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillText(`Anderson Costa · Corretor de Imóveis · ${CRECI}`, x, yCreci);
+
+  // chamada: responder o Stories cai no direct
+  const cta = opc.chamada || 'Responda e eu te mando o vídeo';
+  ctx.font = `700 ${Math.round(W * 0.031)}px ${BAR}`;
+  const pw = ctx.measureText(cta).width + W * 0.09;
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(x, yCta, pw, phCta, phCta / 2); ctx.fill();
+  ctx.fillStyle = '#111'; ctx.textBaseline = 'middle'; ctx.fillText(cta, x + W * 0.045, yCta + phCta / 2 + 1); ctx.textBaseline = 'alphabetic';
+
+  if (temPreco) { ctx.font = `700 ${Math.round(W * 0.072)}px ${CH}`; ctx.fillStyle = '#fff'; ctx.fillText(brl(im.preco), x, yPreco); }
+
+  ctx.font = `400 ${Math.round(W * 0.036)}px ${BAR}`; ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.fillText(dadosStory(im).join('  ·  '), x, yDados);
+
+  // bairro em uma linha sempre que couber; se não, duas
+  const bairro = String(im.bairro || '').toUpperCase();
+  let tb = ajustar(ctx, bairro, larg, 700, CH, Math.round(W * 0.085), 62, 1);
+  ctx.font = `700 ${tb}px ${CH}`;
+  let linhas = quebrar(ctx, bairro, larg);
+  if (linhas.length > 1) { tb = ajustar(ctx, bairro, larg, 700, CH, Math.round(W * 0.08), 50, 2); ctx.font = `700 ${tb}px ${CH}`; linhas = quebrar(ctx, bairro, larg); }
+  ctx.fillStyle = '#fff';
+  let y = yDados - W * 0.065 - (linhas.length - 1) * tb * 1.02;
+  const yTopo = y - tb;
+  for (const l of linhas) { ctx.fillText(l, x, y); y += tb * 1.02; }
+
+  ctx.font = `700 ${Math.round(W * 0.025)}px ${BAR}`; ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  espacado(ctx, `${nomeTipo(im.tipo)} · ${im.cidade || 'Jaraguá do Sul'}`.toUpperCase(), x, yTopo - W * 0.02, W * 0.005);
+  return cv;
+}
+
 // ------------------------------------------------------------------ imóvel (modelos do Estúdio)
 function dadosImovel(spec, im) {
   const fotos = (spec.fotos?.length ? spec.fotos : (im.fotos || []).filter((f) => /\/limpas\//.test(f))).slice(0, 9);
@@ -194,8 +276,10 @@ export async function renderPeca(spec, im) {
     const d = dadosImovel(spec, im);
     if (!d.fotos.length) throw new Error('imóvel sem fotos limpas');
     if (spec.modelo === 'imovel_story') {
-      const cv = novo(H_STORY); await desenharCapa(cv.getContext('2d'), W, H_STORY, { im, foto: d.fotos[spec.foto_indice || 0] || d.fotos[0], rotulo: d.rotulo, titulo: d.titulo, preco: d.preco, ficha: d.ficha });
-      return [jpg(cv)];
+      // spec.foto (escolhida na curadoria) vence; sem ela, a foto do índice, senão a primeira (em geral a fachada)
+      const foto = spec.foto || d.fotos[spec.foto_indice || 0] || d.fotos[0];
+      if (spec.versao === 1) { const cv = novo(H_STORY); await desenharCapa(cv.getContext('2d'), W, H_STORY, { im, foto, rotulo: d.rotulo, titulo: d.titulo, preco: d.preco, ficha: d.ficha }); return [jpg(cv)]; }
+      return [jpg(await storyImovel(im, foto, { chamada: spec.chamada, dy: spec.dy }))];
     }
     const total = Math.min(10, Math.max(2, d.fotos.length + 1));
     const out = [];
